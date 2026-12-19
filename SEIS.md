@@ -35,3 +35,10 @@
 - Tegemata: reaalajas häälvestlus vahelesegamisega, häälikupõhine hääldushinnang (wav2vec2; jagatud majutuses ei jookse, vaja VPS-i), 20k avatud sõnastik, sisu 120 teemani, Lighthouse-audit, äpipoe build (vaja Maci/Xcode'i ja arendajakontosid). 18.12 23:59: Jacki soovil londonspeak avalik (snb.ee/.htaccess snb_public nimekirjas; varukoopia ~/htaccess-snb-varukoopia-20261218-2359). Admin + vana edenemine läheb kontole owner_email (config.php, vaikimisi erkolondon@gmail.com). AI päevalimiidid: 600/kasutaja, 6000 kokku.
 - Täielik arendusplaan: ARENDUSPROMPT.md (kontod, 20k sõnastik, 120 teemat, AI-häälvestlus, Piper TTS, foneemihääldus, push).
 - Rohkem sisu (B2/C1 äri), päeva meeldetuletus (push), serveripoolne inglise neurohääl.
+
+## 2026-12-19 – inglise hääl VPS-ist (töötab)
+- VPS 159.198.74.218: teenus `londonspeak-tts` (/opt/londonspeak-tts, Kokoro af_heart, port 127.0.0.1:8787), nginx `conf.d/londonspeak-tts.conf` (Host `ls-tts.local`, lubatud ainult 198.54.125.115). VPS-i protsessor on vana QEMU (pole x86-64-v2) → NumPy peab olema 2.2.6, mitte uuem.
+- Paigaldus: server-tools/vps-setup.txt + vps-fix.txt (parandus + diagnostika → vpslog.php → ~/londonspeak-private/vps.log).
+- config.php: lisatud tts_url, tts_host, tts_voice (varukoopia config.php.bak-20261219). `me` → en:true; puuduv lause tehakse VPS-is ~5 s, seejärel vahemälust <1 s.
+- Serveri gen_en.py (kokoro/, varukoopia gen_en.py.bak) küsib nüüd klippe VPS-ist (~2 s/tk) – repo server-tools/gen_en.py on veel vana kohalik variant.
+- Kontrollimata: hääle kvaliteet kõrvaga, iPhone.

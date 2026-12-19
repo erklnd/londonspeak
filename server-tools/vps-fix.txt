@@ -1,0 +1,105 @@
+#!/usr/bin/env bash
+# LondonSpeak: hääleteenuse parandus ja diagnostika VPS-is.
+# Käivitus:  curl -fsSL https://snb.ee/londonspeak/vps-fix.txt | sudo bash
+# - valib vaba pordi (teenus kuulab ainult 127.0.0.1), käivitab teenuse uuesti
+# - lisab nginxile ühe faili /etc/nginx/conf.d/londonspeak-tts.conf (olemasolevaid seadeid ei muuda)
+# - saadab diagnostika (teenuse logi, pordid, mälu) LondonSpeaki serverisse, et Claude näeks põhjust
+set -uo pipefail
+ALLOW_IP="198.54.125.115"
+DIR=/opt/londonspeak-tts
+LOG=/tmp/londonspeak-tts-diag.txt
+NG=/etc/nginx/conf.d/londonspeak-tts.conf
+: > "$LOG"
+say(){ echo "$@" | tee -a "$LOG"; }
+if [ "$(id -u)" != "0" ]; then echo "Käivita root-õigustes (sudo)."; exit 1; fi
+say "== enne parandust: $(date -u)"
+{ python3 -V; nproc; free -m | head -2; ss -ltnp 2>/dev/null | grep -E ':(80|8080|8787|8788|18080) ' ; systemctl is-active londonspeak-tts; journalctl -u londonspeak-tts -n 6 --no-pager; ls -la "$DIR"; } >> "$LOG" 2>&1
+
+systemctl stop londonspeak-tts 2>/dev/null || true
+say "== protsessor: $(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2)"
+grep -m1 '^flags' /proc/cpuinfo | tr ' ' '\n' | grep -E '^(ssse3|sse4_1|sse4_2|popcnt|avx|avx2|fma)$' | tr '\n' ' ' >> "$LOG"; echo >> "$LOG"
+# See protsessor ei toeta uuemat käsustikku (x86-64-v2), mida NumPy 2.3+ nõuab -> vanem NumPy.
+say "== paigaldan sobiva NumPy"
+(cd "$DIR" && ./venv/bin/pip install -q 'numpy==2.2.6') >> "$LOG" 2>&1
+T='import numpy, onnxruntime; from kokoro_onnx import Kokoro; print("import ok", numpy.__version__, onnxruntime.__version__)'
+if ! (cd "$DIR" && ./venv/bin/python -c "$T") >> "$LOG" 2>&1; then
+  say "== import ebaõnnestus, proovin vanemat onnxruntime'i"
+  (cd "$DIR" && ./venv/bin/pip install -q 'onnxruntime==1.19.2' 'numpy==2.2.6') >> "$LOG" 2>&1
+  (cd "$DIR" && ./venv/bin/python -c "$T") >> "$LOG" 2>&1 || say "== import ebaõnnestus ka vanemaga"
+fi
+PORT=""
+for p in 8787 8788 18080 28080; do
+  if ! ss -ltn 2>/dev/null | grep -q ":$p "; then PORT=$p; break; fi
+done
+[ -n "$PORT" ] || PORT=38080
+sed -i "s/serve(app, host='0.0.0.0'/serve(app, host=os.environ.get('HOST', '127.0.0.1')/" "$DIR/server.py" 2>/dev/null || true
+cat > /etc/systemd/system/londonspeak-tts.service <<UNIT
+[Unit]
+Description=LondonSpeak TTS (Kokoro)
+After=network.target
+[Service]
+WorkingDirectory=$DIR
+Environment=ALLOW_IP=$ALLOW_IP
+Environment=HOST=127.0.0.1
+Environment=PORT=$PORT
+ExecStart=$DIR/venv/bin/python $DIR/server.py
+Restart=always
+RestartSec=5
+[Install]
+WantedBy=multi-user.target
+UNIT
+systemctl daemon-reload
+systemctl enable londonspeak-tts >/dev/null 2>&1 || true
+systemctl restart londonspeak-tts
+say "== teenus käivitatud pordil $PORT, ootan (kuni 3 min)"
+OK=0
+for i in $(seq 1 60); do
+  if curl -fs -m 5 "http://127.0.0.1:$PORT/health" >/dev/null 2>&1; then OK=1; break; fi
+  sleep 3
+done
+RES="TEENUS EI KÄIVITUNUD"
+if [ "$OK" = "1" ]; then
+  T0=$(date +%s)
+  SIZE=$(curl -fs -m 180 "http://127.0.0.1:$PORT/tts?t=Hello%2C%20this%20is%20your%20English%20voice." | wc -c)
+  T1=$(date +%s)
+  say "proov: $SIZE baiti, $((T1-T0)) s"
+  if command -v nginx >/dev/null 2>&1; then
+    cat > "$NG" <<CONF
+# LondonSpeak TTS – ainult LondonSpeaki majutuse IP-le
+server {
+    listen 80;
+    server_name ls-tts.local;
+    allow $ALLOW_IP;
+    allow 127.0.0.1;
+    deny all;
+    location / {
+        proxy_pass http://127.0.0.1:$PORT;
+        proxy_read_timeout 90s;
+    }
+}
+CONF
+    if nginx -t >> "$LOG" 2>&1; then
+      systemctl reload nginx
+      CODE=$(curl -s -m 10 -o /dev/null -w '%{http_code}' -H 'Host: ls-tts.local' http://127.0.0.1/health || true)
+      RES="KORRAS port $PORT nginx $CODE proov $SIZE baiti $((T1-T0)) s"
+    else
+      rm -f "$NG"; RES="TEENUS KORRAS (port $PORT), AGA NGINXI KONTROLL EBAÕNNESTUS – muudatus võeti tagasi"
+    fi
+  else
+    RES="TEENUS KORRAS (port $PORT), AGA NGINX PUUDUB"
+  fi
+else
+  say "== teenus ei vastanud; logi:"
+  journalctl -u londonspeak-tts -n 25 --no-pager >> "$LOG" 2>&1
+  say "== otsekäivitus 25 s:"
+  (cd "$DIR" && HOST=127.0.0.1 PORT=$PORT ALLOW_IP=$ALLOW_IP timeout 25 ./venv/bin/python server.py) >> "$LOG" 2>&1 || true
+  ./venv/bin/pip list 2>/dev/null | grep -iE 'kokoro|onnx|numpy|flask|waitress|phonem|espeak' >> "$LOG" 2>&1 || (cd "$DIR" && ./venv/bin/pip list 2>/dev/null | grep -iE 'kokoro|onnx|numpy|flask|waitress|phonem|espeak' >> "$LOG" 2>&1) || true
+fi
+say "TULEMUS: $RES"
+SENT=$(tail -c 18000 "$LOG" | curl -s -m 20 -o /dev/null -w '%{http_code}' --data-binary @- https://snb.ee/londonspeak/vpslog.php || true)
+echo
+echo "=============================================="
+echo " $RES"
+echo " Diagnostika saadetud Claude'ile: $SENT"
+echo " Kirjuta Claude'ile: tehtud"
+echo "=============================================="
