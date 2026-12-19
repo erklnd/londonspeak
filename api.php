@@ -55,6 +55,10 @@ function db(): PDO {
       CREATE TABLE IF NOT EXISTS push(endpoint TEXT PRIMARY KEY, user_id INTEGER NOT NULL, hour INTEGER, tz INTEGER, last_sent TEXT);
       CREATE TABLE IF NOT EXISTS dict(w TEXT PRIMARY KEY, json TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS errs(id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, said TEXT, better TEXT, why TEXT, created INTEGER);');
+    if ((int)$d->query('PRAGMA user_version')->fetchColumn() < 1) { // e-posti kinnitus: olemasolevad kontod loetakse kinnitatuks
+        try { $d->exec('ALTER TABLE users ADD COLUMN verified INTEGER DEFAULT 1'); } catch (Throwable $e) {}
+        $d->exec('PRAGMA user_version = 1');
+    }
     return $d;
 }
 function q(string $sql, array $p = []): PDOStatement { $s = db()->prepare($sql); $s->execute($p); return $s; }
@@ -67,8 +71,18 @@ function rl(string $k, int $max, int $win): void {
 }
 function ip(): string { return (string)($_SERVER['REMOTE_ADDR'] ?? '0'); }
 function need(): int { global $uid; if (!$uid) out(['error' => 'auth'], 401); return $uid; }
-function userRow(int $id): ?array { $u = q('SELECT id, name, email, is_admin, created, last_seen FROM users WHERE id = ?', [$id])->fetch(PDO::FETCH_ASSOC); return $u ?: null; }
-function pub(array $u): array { return ['id' => (int)$u['id'], 'name' => $u['name'], 'email' => $u['email'], 'admin' => (bool)$u['is_admin']]; }
+function userRow(int $id): ?array { $u = q('SELECT id, name, email, is_admin, created, last_seen, verified FROM users WHERE id = ?', [$id])->fetch(PDO::FETCH_ASSOC); return $u ?: null; }
+function pub(array $u): array { return ['id' => (int)$u['id'], 'name' => $u['name'], 'email' => $u['email'], 'admin' => (bool)$u['is_admin'], 'verified' => (bool)($u['verified'] ?? 1)]; }
+function sendLink(int $id, string $email, bool $welcome): void { // ühekordne link: logib sisse ja kinnitab e-posti
+    global $https, $base;
+    $tok = bin2hex(random_bytes(32));
+    q('DELETE FROM tokens WHERE expires < ?', [time()]);
+    q('INSERT INTO tokens(hash, user_id, expires) VALUES(?,?,?)', [hash('sha256', $tok), $id, time() + ($welcome ? 172800 : 1200)]);
+    $host = preg_replace('/[^a-z0-9.:\-]/i', '', (string)($_SERVER['HTTP_HOST'] ?? 'snb.ee'));
+    $link = ($https ? 'https' : 'http') . "://$host{$base}api.php?a=magic_login&t=$tok";
+    $txt = $welcome ? "Tere!\n\nKinnita oma LondonSpeaki konto e-post selle lingiga:\n$link\n\nLink kehtib 48 tundi.\n" : "Tere!\n\nLogi LondonSpeaki sisse selle lingiga:\n$link\n\nLink kehtib 20 minutit ja töötab ühe korra.\n";
+    @mail($email, $welcome ? 'LondonSpeak: kinnita e-post' : 'LondonSpeak sisselogimislink', $txt, "From: LondonSpeak <noreply@" . explode(':', $host)[0] . ">\r\nContent-Type: text/plain; charset=utf-8");
+}
 function signIn(int $id): void { session_regenerate_id(true); $_SESSION['uid'] = $id; q('UPDATE users SET last_seen = ? WHERE id = ?', [time(), $id]); }
 function parseJson(string $t): ?array { if (preg_match('/\{.*\}/s', $t, $m)) { $p = json_decode($m[0], true); if (is_array($p)) return $p; } return null; }
 // Poolik või vigane JSON: päästa terved tekstiväljad, et kasutaja ei näeks kunagi toorest JSON-i.
@@ -143,8 +157,9 @@ case 'register': {
     if (q('SELECT 1 FROM users WHERE email = ?', [$email])->fetchColumn()) out(['error' => 'exists', 'msg' => 'Selle e-postiga konto on juba olemas. Logi sisse.'], 409);
     $first = $email === mb_strtolower((string)($CFG['owner_email'] ?? 'erkolondon@gmail.com')); // omaniku konto: admin + vana edenemine
     $algo = defined('PASSWORD_ARGON2ID') ? PASSWORD_ARGON2ID : PASSWORD_DEFAULT;
-    q('INSERT INTO users(name, email, pass, is_admin, created, last_seen) VALUES(?,?,?,?,?,?)', [$name, $email, password_hash($pw, $algo), $first ? 1 : 0, time(), time()]);
+    q('INSERT INTO users(name, email, pass, is_admin, created, last_seen, verified) VALUES(?,?,?,?,?,?,0)', [$name, $email, password_hash($pw, $algo), $first ? 1 : 0, time(), time()]);
     $id = (int)db()->lastInsertId();
+    sendLink($id, $email, true);
     if ($first && is_file("$PRIV/state.json")) { // v1–v3 edenemise migratsioon esimesele kontole
         $raw = (string)file_get_contents("$PRIV/state.json"); $j = json_decode($raw, true);
         if (is_array($j)) q('INSERT OR REPLACE INTO state(user_id, json, updated_at) VALUES(?,?,?)', [$id, $raw, (int)($j['updatedAt'] ?? 0)]);
@@ -171,12 +186,7 @@ case 'magic': {
     $email = mb_strtolower(trim((string)(body()['email'] ?? '')));
     $id = (int)q('SELECT id FROM users WHERE email = ?', [$email])->fetchColumn();
     if ($id) {
-        $tok = bin2hex(random_bytes(32));
-        q('DELETE FROM tokens WHERE expires < ?', [time()]);
-        q('INSERT INTO tokens(hash, user_id, expires) VALUES(?,?,?)', [hash('sha256', $tok), $id, time() + 1200]);
-        $host = preg_replace('/[^a-z0-9.:\-]/i', '', (string)($_SERVER['HTTP_HOST'] ?? 'snb.ee'));
-        $link = ($https ? 'https' : 'http') . "://$host{$base}api.php?a=magic_login&t=$tok";
-        @mail($email, 'LondonSpeak sisselogimislink', "Tere!\n\nLogi LondonSpeaki sisse selle lingiga:\n$link\n\nLink kehtib 20 minutit ja töötab ühe korra.\n", "From: LondonSpeak <noreply@" . explode(':', $host)[0] . ">\r\nContent-Type: text/plain; charset=utf-8");
+        sendLink($id, $email, false);
     }
     out(['ok' => true]); // sama vastus, et e-posti olemasolu ei lekiks
 }
@@ -185,7 +195,7 @@ case 'magic_login': {
     $h = hash('sha256', (string)($_GET['t'] ?? ''));
     $id = (int)q('SELECT user_id FROM tokens WHERE hash = ? AND expires > ?', [$h, time()])->fetchColumn();
     q('DELETE FROM tokens WHERE hash = ?', [$h]);
-    if ($id) signIn($id);
+    if ($id) { q('UPDATE users SET verified = 1 WHERE id = ?', [$id]); signIn($id); }
     header('Location: ' . $base . ($id ? '' : '?link=expired'));
     exit;
 }
@@ -292,6 +302,9 @@ case 'report': {
     if (!$isPost) out(['error' => 'POST'], 405);
     $id = $uid; // 0 = külaline (ilma mäluta, IP-põhine limiit; lubatud ainult kui ai_guests on sees)
     if (!$hasKey || (!$id && empty($CFG['ai_guests']))) out(['error' => 'no_key'], 503);
+    if ($id && empty(userRow($id)['verified']) && (int)q('SELECT COUNT(*) FROM rl WHERE k = ? AND t > ?', ["aiu:$id", time() - 86400])->fetchColumn() >= 30)
+        out(['error' => 'rate', 'msg' => 'Kinnitamata e-postiga saab päevas 30 AI-sõnumit. Kinnita e-post: Seaded → Konto → Saada kinnituslink.'], 429);
+    if ($id && empty(userRow($id)['verified'])) q('INSERT INTO rl(k, t) VALUES(?, ?)', ["aiu:$id", time()]);
     if ($id) { rl("ai:$id", 30, 60); rl("aid:$id", 600, 86400); } else { rl('aig:' . ip(), 15, 60); rl('aigd:' . ip(), 150, 86400); }
     rl('aiip:' . ip(), 900, 86400); // sama IP mitme kontoga ei saa piirangust mööda
     rl('ai:all', 6000, 86400);

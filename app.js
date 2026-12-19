@@ -260,7 +260,7 @@ function vMe(){const sel=(id,opts,cur)=>`<select id="${id}">${opts.map(([v,l])=>
    <label class="f">Iseloom</label>${sel('frs',STYLES,S.set.frStyle||'')}</div>
   ${pushCard()}
   ${accountCard()}
-  <div class="card"><h3>Andmed</h3><div class="sm mut" style="margin:6px 0 14px">${USER&&USER.guest?'Külalisena on edenemine ainult selles seadmes. Loo konto, et telefon ja arvuti näeksid sama seisu.':'Edenemine salvestub sinu kontole – telefon ja arvuti näevad sama seisu.'}</div>
+  <div class="card"><h3>Andmed</h3><div class="sm mut" style="margin:6px 0 14px">${USER&&USER.guest?'Demos edenemine ei säili: iga uus külastus algab algusest. Loo konto, et edenemine jääks alles.':'Edenemine salvestub sinu kontole – telefon ja arvuti näevad sama seisu.'}</div>
    <div class="grid3"><button class="btn sec" id="exp">Ekspordi</button><button class="btn sec" id="imp">Impordi</button><button class="btn sec" id="rst" style="color:var(--bad)">Nulli</button></div></div>
   <div class="sm dim" style="text-align:center;margin:20px 0">LondonSpeak v27</div>`}
 

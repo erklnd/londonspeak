@@ -142,6 +142,8 @@ with sync_playwright() as p:
         time.sleep(2);pg.click('[data-t=me]');pg.click('#lo');pg.wait_for_selector('#af');chk(pg.evaluate("fetch('api.php?a=state').then(r=>r.status)")==401,'välja logitud')
         pg.fill('#ae','test@example.test');pg.fill('#ap',TPW);pg.click('#asub');pg.wait_for_selector('.top');chk(pg.evaluate("S.goal===130 && Object.keys(S.cards).length>=3 && S.myw.length>=1"),'edenemine pärast sisselogimist')
         r=pg.evaluate("fetch('api.php?a=state',{method:'POST',body:'{}'}).then(r=>r.status)");chk(r==403,'CSRF kaitse')
+        chk(pg.evaluate("USER.verified")==False,'uus konto on kinnitamata');pg.click('[data-t=me]');pg.wait_for_selector('#vf8');pg.click('#vf8');pg.wait_for_function("document.querySelector('#vm8').textContent.includes('Link saadetud')");chk(True,'kinnituslingi saatmine')
+        chk(pg.evaluate("(()=>{const c=fsrs({},3),d=c.due,r=c.reps;fsrs(c,3);return c.due===d&&c.reps===r})()") and pg.evaluate("(()=>{const c=fsrs({},3);fsrs(c,1);return c.lapses===1})()"),'sama päeva õige vastus ei nihuta kordamist, viga loeb')
         # v28: kirjaviga, variandid, kahe seadme liitmine, CSP
         chk(pg.evaluate("score('My favourite colour is grey.',['my favorite color is gray'],true).sc")==1,'Briti/Ameerika kirjapilt on võrdne')
         chk(pg.evaluate("score('I have 2 dogs.',['i have two dogs'],true).sc")==1 and pg.evaluate("score('I do not like it.',['I like it'],true).sc")<0.85,'number sõnana õige, puuduv eitus vale')
@@ -153,6 +155,10 @@ with sync_playwright() as p:
         pg.click('[data-t=home]');pg.evaluate("openSes('Kirjaviga',[{t:'type',id:'a1-01:1'}])");pg.wait_for_selector('#ta');pg.fill('#ta','Nice to meat you');pg.click('#ck');pg.wait_for_selector('.sheet.ok h3')
         chk(pg.inner_text('.sheet h3')=='Peaaegu – kirjaviga' and pg.locator('.sheet .w.bad').count()==1,'kirjaviga: Peaaegu, vale sõna märgitud');pg.screenshot(path=f'{SH}/{name}-typo.png')
         pg.reload();pg.wait_for_selector('.top');pg.evaluate("openSes('Vale',[{t:'type',id:'a1-01:1'}])");pg.wait_for_selector('#ta');pg.fill('#ta','Good morning');pg.click('#ck');pg.wait_for_selector('.sheet.bad');chk(True,'vale vastus jääb valeks')
+        # demo algab iga külastusega algusest; sama vahelehe värskendus jätkab
+        c3=b.new_context(viewport=vp,is_mobile=mob,has_touch=mob,bypass_csp=True);p3=c3.new_page();p3.add_init_script(STUB);p3.goto(pg.url.split('?')[0]);p3.wait_for_selector('#guest');p3.click('#guest');p3.wait_for_function("typeof USER==='object'&&USER&&USER.guest")
+        p3.evaluate("S.onb=true;S.goal=55;S.cards['a1-01:0']={reps:2,last:Date.now(),s:3,d:5,due:Date.now()+9e9};save()");p3.reload();p3.wait_for_function("typeof USER==='object'&&USER&&USER.guest");chk(p3.evaluate("S.goal")==55,'demo: värskendus jätkab samast kohast')
+        p4=c3.new_page();p4.add_init_script(STUB);p4.goto(pg.url.split('?')[0]);p4.wait_for_function("typeof USER==='object'&&USER&&USER.guest");chk(p4.evaluate("!S.onb&&Object.keys(S.cards).length===0&&S.goal===80"),'demo: uus külastus algab algusest');c3.close()
         # CSP päriselt sees (ilma möödaminekuta): külalisena avaleht, vaated, üks tund
         c2=b.new_context(viewport=vp,is_mobile=mob,has_touch=mob);p2=c2.new_page();csp=[];p2.on('console',lambda m: csp.append(m.text) if 'Content Security Policy' in m.text else None);p2.on('pageerror',lambda e: csp.append(str(e)))
         p2.goto(pg.url.split('?')[0]);p2.wait_for_selector('#app button, #app input',timeout=15000);time.sleep(1.5)

@@ -53,3 +53,11 @@
 - e2e: 306 kontrolli (testid jooksevad bypass_csp-ga, eraldi kontekst kontrollib CSP-d päriselt).
 - Live: v28, räsid = repo; arvutivaade live'is avatud ja korras. Varukoopia londonspeak-varukoopia-20261219-v27.
 - TEGEMATA: e-posti kinnitus enne AI-d; lausepõhised vastusevariandid; FSRS hindamine kord päevas; iPhone/WebKit test.
+
+## v29 (2026-12-19)
+- E-posti kinnitus: uus konto `verified=0`, kinnituslink kirjaga (48 h), kinnitamata kontol 30 AI-sõnumit päevas; Seaded → Konto → „Saada kinnituslink". Olemasolevad kontod on kinnitatud. Kirja kohalejõudmine kontrollimata.
+- FSRS: sama päeva korduv õige vastus ei nihuta kordamist.
+- Demo (ilma kontota): iga uus külastus algab algusest (`demoReset`, sessionStorage); sama vahelehe värskendus jätkab.
+- Klaviatuur: `--kt` (vaate ülaserv), et vestluse sisu ei jääks klaviatuuri avamisel peitu. iPhone'is kontrollimata.
+- e2e 316 kontrolli. Live v29, varukoopia …-v28, andmebaasi koopia ls.sqlite.bak-20261219.
+- TEGEMATA (omaniku nõue nr 1): päris häälvestlus ilma brauseri kõnetuvastuseta – vt ASTRA-PROMPT.md.

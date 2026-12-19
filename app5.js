@@ -156,7 +156,7 @@ const exDict7=exDict;exDict=function(s,it){exDict7(s,it);typed7(it,'pick',`<div 
 let nf7=0;const doMic7=doMic;doMic=async function(t){const r=await doMic7(t);const h=$('#hd');if(r)nf7=0;else if(h&&/Ei kuulnud/.test(h.textContent)&&++nf7>=2&&!$('#nm7')){
   h.insertAdjacentHTML('afterend','<button class="btn ghost" id="nm7" style="margin:6px 0 10px">Mikrofon ei kuule – jätka ilma mikrofonita</button>');$('#nm7').onclick=()=>{nf7=0;sesNoMic=true;toast('Jätkame selles tunnis ilma mikrofonita');step()}}return r};
 /* iPhone’i klaviatuur: hoiame sisestusvälja ja nupu klaviatuuri kohal */
-if(window.visualViewport){const vv=visualViewport,de=document.documentElement,f=()=>{const kb=Math.max(0,Math.round(innerHeight-vv.height-vv.offsetTop)),on=kb>80;de.style.setProperty('--kb',(on?kb:0)+'px');de.classList.toggle('kb',on);
+if(window.visualViewport){const vv=visualViewport,de=document.documentElement,f=()=>{const kb=Math.max(0,Math.round(innerHeight-vv.height-vv.offsetTop)),on=kb>80;de.style.setProperty('--kb',(on?kb:0)+'px');de.style.setProperty('--kt',(on?Math.max(0,Math.round(vv.offsetTop)):0)+'px');de.classList.toggle('kb',on);
   if(on){const a=document.activeElement;if(a&&/INPUT|TEXTAREA/.test(a.tagName))setTimeout(()=>{try{a.scrollIntoView({block:'center'})}catch(e){}},60)}};vv.addEventListener('resize',f);vv.addEventListener('scroll',f)}
 /* kaks seadet: serveri ja seadme seis liidetakse kaardi kaupa, keegi ei kirjuta teise edenemist üle */
 function merge7(L,R){const cl=x=>JSON.parse(JSON.stringify(x||{})),lb=(L.updatedAt||0)>=(R.updatedAt||0),B=cl(lb?L:R),O=lb?R:L;
@@ -177,3 +177,8 @@ push=async function(){if(!USER||USER.guest||!S.updatedAt)return;try{const sent=S
 pull=async function(){try{const r=await fetch('api.php?a=state',{cache:'no-store'});if(!r.ok)return;const j=await r.json();
   if(!j||!j.updatedAt){if(S.updatedAt)push();return}if(j.updatedAt===S.srv){if((S.updatedAt||0)>j.updatedAt)push();return}adopt7(j,true)}catch(e){}};
 document.addEventListener('click',e=>{if(e.target.closest('[data-reload]'))location.reload()});
+/* e-posti kinnitus: kinnitamata kontol on AI-vestlus päevas piiratud; link saadetakse uuesti siit */
+const accountCard8=accountCard;accountCard=function(){const h=accountCard8();return USER&&!USER.guest&&USER.verified===false?h.replace('<div class="grid2"','<div class="card flat sm" style="margin-top:14px"><b>E-post on kinnitamata.</b> Kinnitamata kontol on AI-vestlus piiratud 30 sõnumiga päevas. <button class="btn sec" id="vf8" style="margin-top:10px">Saada kinnituslink</button><div class="xs mut" id="vm8" style="margin-top:6px"></div></div><div class="grid2"'):h};
+document.addEventListener('click',async e=>{if(!e.target.closest('#vf8'))return;const m=$('#vm8');try{await apiPost('magic',{email:USER.email});m.textContent='Link saadetud aadressile '+USER.email+'. Ava kiri ja vajuta lingile (vaata ka rämpsposti).'}catch(x){m.textContent='Ühendus puudub. Proovi uuesti.'}});
+/* sama lause mitu korda päevas: õige vastus ei lükka kordamist iga korraga kaugemale (hindame kord päevas) */
+const fsrs8=fsrs;fsrs=function(c,g,now=Date.now()){if(g>1&&c.reps&&c.last&&c.due>now&&ymd(new Date(c.last))===ymd(new Date(now)))return c;return fsrs8(c,g,now)};

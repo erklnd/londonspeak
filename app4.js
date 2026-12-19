@@ -34,7 +34,7 @@ function catLevel(){const t=OB.tr.slice(-6),m=t.reduce((a,b)=>a+b,0)/Math.max(1,
 const CH=[['Teeni {n} XP',d=>d.xp,[40,60,90]],['Õpi {n} uut lauset',d=>d.nw,[5,8,10]],['Tee {n} kordamist',d=>d.rev,[10,20,30]],['Vasta {n} korda õigesti',d=>d.ok,[10,15,25]],['Räägi: vestlus AI-ga, dialoog või hääldus',d=>d.talk?1:0,[1]],['Õpi {n} minutit',d=>Math.floor((d.sec||0)/60),[5,10,15]]];
 function dayCh(){const seed=+ymd().replace(/-/g,''),idx=[seed%6,(seed*7+2)%6,(seed*13+4)%6],out=[];for(let i of idx){while(out.some(o=>o.i===i))i=(i+1)%6;const c=CH[i],n=c[2][seed%c[2].length];out.push({i,t:c[0].replace('{n}',n),n,v:Math.min(n,c[1](today()))})}return out}
 function homeExtras(){freezeCheck();const ch=dayCh(),d=today(),n=ch.filter(c=>c.v>=c.n).length,done=n===ch.length;if(done&&!d.chb){d.chb=1;addXP(15);setTimeout(()=>{sfx.win();toast('🎯 Päeva väljakutsed tehtud: +15 XP')},400)}
-  return `${USER&&USER.guest&&!localStorage.getItem('ls.noguest')?`<div class="card g5c"><div class="grow sm"><b>Õpid külalisena.</b> Edenemine on ainult selles seadmes.</div><button class="play" data-act="mkacc">Loo konto</button><button class="x" data-act="noguest" aria-label="Sulge">✕</button></div>`:''}
+  return `${USER&&USER.guest&&!localStorage.getItem('ls.noguest')?`<div class="card g5c"><div class="grow sm"><b>Demo.</b> Iga külastus algab algusest. Konto loomisel jääb edenemine alles.</div><button class="play" data-act="mkacc">Loo konto</button><button class="x" data-act="noguest" aria-label="Sulge">✕</button></div>`:''}
   <details class="card fold"><summary><h3>Päeva väljakutsed</h3><span class="sm mut">${n}/${ch.length} tehtud · ${done?'✓ ':''}+15 XP${S.frz&&S.frz.n?' · 🧊 '+nEt(S.frz.n,'vaba päev','vaba päeva'):''}</span></summary>
    ${ch.map(c=>`<div class="plan" style="padding:10px 0"><div class="chk ${c.v>=c.n?'on':''}">${c.v>=c.n?'✓':''}</div><div class="grow"><div style="font-weight:650;font-size:15px">${c.t}</div><div class="bar" style="margin-top:6px;height:6px"><i style="width:${c.v/c.n*100}%"></i></div></div><span class="sm mut">${c.v}/${c.n}</span></div>`).join('')}</details>`}
 function leagueCard(){const now=new Date(),dow=(now.getDay()+6)%7,ws=new Date(now-dow*DAY);let me=0;for(let i=0;i<=dow;i++)me+=S.days[ymd(new Date(+ws+i*DAY))]?.xp||0;
@@ -142,11 +142,11 @@ async function pushSet(h){try{if(h<0){await apiPost('push_unsub',{});try{const r
 /* ---------- külalisrežiim ---------- */
 const authScreen0=authScreen;
 window.authScreen=function(note){authScreen0(note);const f=$('#af');if(!f)return;const d=document.createElement('div');
-  d.innerHTML=`<button class="btn" id="guest" type="button">Alusta kohe ilma kontota</button><div class="xs dim" style="text-align:center;margin:10px 0 4px">Täisversioon, registreerimist pole vaja. Konto saad teha ka hiljem.</div><div class="cap" style="text-align:center;margin:18px 0 0">või kasuta kontot</div>`;
+  d.innerHTML=`<button class="btn" id="guest" type="button">Alusta kohe ilma kontota</button><div class="xs dim" style="text-align:center;margin:10px 0 4px">Täisversioon, registreerimist pole vaja. Demo algab iga kord algusest; kontoga jääb edenemine alles.</div><div class="cap" style="text-align:center;margin:18px 0 0">või kasuta kontot</div>`;
   const seg=$('.ob .seg');seg.parentNode.insertBefore(d,seg);const sb=$('#asub');if(sb)sb.classList.add('sec');
-  $('#guest').onclick=()=>{localStorage.setItem('ls.guest','1');location.replace(location.pathname)}};
+  $('#guest').onclick=()=>{try{sessionStorage.removeItem('ls.demo')}catch(e){}localStorage.setItem('ls.guest','1');location.replace(location.pathname)}};
 const accountCard0=accountCard;
-window.accountCard=function(){if(USER&&USER.guest)return `<div class="card"><h3>Konto</h3><div class="sm mut" style="margin:8px 0 14px">Õpid külalisena: edenemine on ainult selles seadmes. Konto loomisel tuleb kogu senine edenemine kaasa, telefon ja arvuti näevad sama seisu ning lisanduvad AI-sõbra mälu ja meeldetuletused.</div><button class="btn" data-act="mkacc">Loo tasuta konto</button></div>`;return accountCard0()};
+window.accountCard=function(){if(USER&&USER.guest)return `<div class="card"><h3>Konto</h3><div class="sm mut" style="margin:8px 0 14px">See on demo: iga uus külastus algab algusest. Kui lood konto kohe, tuleb selle külastuse edenemine kaasa, telefon ja arvuti näevad sama seisu ning lisanduvad AI-sõbra mälu ja meeldetuletused.</div><button class="btn" data-act="mkacc">Loo tasuta konto</button></div>`;return accountCard0()};
 
 /* ---------- AI seaded (admin) ---------- */
 function aiNote(){return USER&&USER.guest?AIT()+' on kontoga kasutajatele. Loo tasuta konto (Seaded → Konto), siis saad vestelda.':USER&&USER.admin?'Vestlus AI-ga vajab Anthropicu API võtit. Lisa see: Seaded → Admin → AI seaded.':'Vestlus AI-ga pole veel sisse lülitatud. Dialoogid, tunnid ja hääldus töötavad ka ilma.'}
@@ -251,7 +251,7 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if
   if(!me.user&&!guest){localStorage.removeItem('ls.lastuser');if(sessionStorage.getItem('ls.am')==='register'){authMode='register';sessionStorage.removeItem('ls.am')}
     return authScreen(new URLSearchParams(location.search).get('link')==='expired'?'Sisselogimislink on aegunud. Proovi uuesti.':'')}
   USER=me.user||{id:0,name:'sõber',email:'',guest:true};if(me.user){localStorage.setItem('ls.lastuser',JSON.stringify(USER));localStorage.removeItem('ls.guest')}
-  LS=USER.guest?'londonspeak.guest':'londonspeak.u'+USER.id;S=hydrate(JSON.parse(localStorage.getItem(LS)||'null'));applyTheme();
+  LS=USER.guest?'londonspeak.guest':'londonspeak.u'+USER.id;if(USER.guest)demoReset();S=hydrate(JSON.parse(localStorage.getItem(LS)||'null'));applyTheme();
   bdInit();
   try{await loadContent()}catch(e){$('#app').innerHTML='<div class="card" style="margin-top:40px">Sisu laadimine ebaõnnestus. Kontrolli ühendust ja proovi uuesti.<br><button class="btn" style="margin-top:16px" data-reload>Proovi uuesti</button></div>';return}
   for(const f of ['glossary2','glossary3'])try{Object.assign(G,await (await fetch(f+'.json?v=27')).json())}catch(e){}
@@ -260,3 +260,6 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if
     if(g&&!S.updatedAt){try{S=hydrate(JSON.parse(g));regMy();save();localStorage.removeItem('londonspeak.guest');setTimeout(()=>toast('✓ Külalisena tehtud edenemine on nüüd sinu kontol',3500),600)}catch(e){}}}
   applyTheme();render();if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
   let d0=ymd();setInterval(()=>{if(ymd()!==d0){d0=ymd();if(tab==='home'&&sesClosed()&&S.onb)render()}},60000)})();
+
+/* demo (ilma kontota): iga uus külastus algab puhtalt lehelt; sama vahelehe värskendus jätkab */
+function demoReset(){try{if(sessionStorage.getItem('ls.demo'))return;sessionStorage.setItem('ls.demo','1');Object.keys(localStorage).filter(k=>k.startsWith('londonspeak.guest')).forEach(k=>localStorage.removeItem(k));localStorage.removeItem('ls.noguest')}catch(e){}}
