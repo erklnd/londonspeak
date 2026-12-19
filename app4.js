@@ -246,14 +246,14 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if
 /* ---------- käivitus ---------- */
 (async()=>{applyTheme();let me=null;
   try{me=await (await fetch('api.php?a=me',{cache:'no-store'})).json()}catch(e){try{const c=JSON.parse(localStorage.getItem('ls.lastuser')||'null');if(c)me={user:c,csrf:'',ai:false};else if(localStorage.getItem('ls.guest'))me={user:null,csrf:'',ai:false}}catch(e2){}}
-  if(!me){$('#tabs').classList.add('hide');$('#app').innerHTML='<div class="card" style="margin-top:40px">Ühendus puudub. Kontrolli võrku ja proovi uuesti.<br><button class="btn" style="margin-top:16px" onclick="location.reload()">Proovi uuesti</button></div>';return}
+  if(!me){$('#tabs').classList.add('hide');$('#app').innerHTML='<div class="card" style="margin-top:40px">Ühendus puudub. Kontrolli võrku ja proovi uuesti.<br><button class="btn" style="margin-top:16px" data-reload>Proovi uuesti</button></div>';return}
   CSRF=me.csrf||'';AI_ON=!!me.ai;EN_READY=!!me.en;const guest=!me.user&&localStorage.getItem('ls.guest')==='1';
   if(!me.user&&!guest){localStorage.removeItem('ls.lastuser');if(sessionStorage.getItem('ls.am')==='register'){authMode='register';sessionStorage.removeItem('ls.am')}
     return authScreen(new URLSearchParams(location.search).get('link')==='expired'?'Sisselogimislink on aegunud. Proovi uuesti.':'')}
   USER=me.user||{id:0,name:'sõber',email:'',guest:true};if(me.user){localStorage.setItem('ls.lastuser',JSON.stringify(USER));localStorage.removeItem('ls.guest')}
   LS=USER.guest?'londonspeak.guest':'londonspeak.u'+USER.id;S=hydrate(JSON.parse(localStorage.getItem(LS)||'null'));applyTheme();
   bdInit();
-  try{await loadContent()}catch(e){$('#app').innerHTML='<div class="card" style="margin-top:40px">Sisu laadimine ebaõnnestus. Kontrolli ühendust ja proovi uuesti.<br><button class="btn" style="margin-top:16px" onclick="location.reload()">Proovi uuesti</button></div>';return}
+  try{await loadContent()}catch(e){$('#app').innerHTML='<div class="card" style="margin-top:40px">Sisu laadimine ebaõnnestus. Kontrolli ühendust ja proovi uuesti.<br><button class="btn" style="margin-top:16px" data-reload>Proovi uuesti</button></div>';return}
   for(const f of ['glossary2','glossary3'])try{Object.assign(G,await (await fetch(f+'.json?v=27')).json())}catch(e){}
   fetch('stories.json?v=27').then(r=>r.json()).then(j=>{STORIES=j;if(tab==='home'&&sesClosed()&&S.onb)render()}).catch(()=>{});
   regMy();if(!USER.guest){await pull();const g=localStorage.getItem('londonspeak.guest');

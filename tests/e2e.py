@@ -35,7 +35,7 @@ def answer(pg,name,seen):
     pg.click('#cont');return True
 with sync_playwright() as p:
     for name,vp,mob in [('mobiil',{'width':390,'height':844},True),('arvuti',{'width':1280,'height':900},False)]:
-        b=p.chromium.launch();ctx=b.new_context(viewport=vp,is_mobile=mob,has_touch=mob);pg=ctx.new_page();pg.add_init_script(STUB)
+        b=p.chromium.launch();ctx=b.new_context(viewport=vp,is_mobile=mob,has_touch=mob,bypass_csp=True);pg=ctx.new_page();pg.add_init_script(STUB)
         pg.on('pageerror',lambda e:errs.append(str(e)));pg.on('console',lambda m:m.type=='error' and 'Failed to load resource' not in m.text and errs.append(m.text))
         # puhas algus serveris
         open('/home/londonspeak-private/config.php','w').write("<?php return ['anthropic_key'=>'test-local','api_url'=>'http://127.0.0.1:8799/','owner_email'=>'test@example.test','ai_guests'=>false];\n");subprocess.run('rm -rf /home/londonspeak-private/ls.sqlite* /home/londonspeak-private/sessions/*',shell=True)
@@ -142,6 +142,23 @@ with sync_playwright() as p:
         time.sleep(2);pg.click('[data-t=me]');pg.click('#lo');pg.wait_for_selector('#af');chk(pg.evaluate("fetch('api.php?a=state').then(r=>r.status)")==401,'välja logitud')
         pg.fill('#ae','test@example.test');pg.fill('#ap',TPW);pg.click('#asub');pg.wait_for_selector('.top');chk(pg.evaluate("S.goal===130 && Object.keys(S.cards).length>=3 && S.myw.length>=1"),'edenemine pärast sisselogimist')
         r=pg.evaluate("fetch('api.php?a=state',{method:'POST',body:'{}'}).then(r=>r.status)");chk(r==403,'CSRF kaitse')
+        # v28: kirjaviga, variandid, kahe seadme liitmine, CSP
+        chk(pg.evaluate("score('My favourite colour is grey.',['my favorite color is gray'],true).sc")==1,'Briti/Ameerika kirjapilt on võrdne')
+        chk(pg.evaluate("score('I have 2 dogs.',['i have two dogs'],true).sc")==1 and pg.evaluate("score('I do not like it.',['I like it'],true).sc")<0.85,'number sõnana õige, puuduv eitus vale')
+        pg.wait_for_function("S.srv===S.updatedAt",timeout=8000);chk(True,'seis on serveriga sünkroonis (srv)')
+        r=pg.evaluate("(async()=>{const o=JSON.parse(JSON.stringify(S));o.cards['a1-01:9']={reps:7,last:Date.now(),s:5,d:5,due:Date.now()+9e9};o.updatedAt=S.updatedAt+5;o.srv=S.srv;return (await apiPost('state',o)).status})()");chk(r==200,'teine seade salvestas')
+        pg.evaluate("S.cards['a1-01:8']={reps:4,last:Date.now(),s:5,d:5,due:Date.now()+9e9};save()");pg.wait_for_function("S.cards['a1-01:9']&&S.cards['a1-01:8']&&S.srv===S.updatedAt",timeout=10000)
+        st=pg.evaluate("fetch('api.php?a=state').then(r=>r.json())");chk('a1-01:9' in st['cards'] and 'a1-01:8' in st['cards'] and st['goal']==130,'kahe seadme edenemine liideti, midagi ei läinud kaotsi')
+        r=pg.evaluate("(async()=>{const o=JSON.parse(JSON.stringify(S));o.updatedAt=Date.now()+99999;o.srv=1;return (await apiPost('state',o)).status})()");chk(r==409,'vananenud seis ei kirjuta serverit üle')
+        pg.click('[data-t=home]');pg.evaluate("openSes('Kirjaviga',[{t:'type',id:'a1-01:1'}])");pg.wait_for_selector('#ta');pg.fill('#ta','Nice to meat you');pg.click('#ck');pg.wait_for_selector('.sheet.ok h3')
+        chk(pg.inner_text('.sheet h3')=='Peaaegu – kirjaviga' and pg.locator('.sheet .w.bad').count()==1,'kirjaviga: Peaaegu, vale sõna märgitud');pg.screenshot(path=f'{SH}/{name}-typo.png')
+        pg.reload();pg.wait_for_selector('.top');pg.evaluate("openSes('Vale',[{t:'type',id:'a1-01:1'}])");pg.wait_for_selector('#ta');pg.fill('#ta','Good morning');pg.click('#ck');pg.wait_for_selector('.sheet.bad');chk(True,'vale vastus jääb valeks')
+        # CSP päriselt sees (ilma möödaminekuta): külalisena avaleht, vaated, üks tund
+        c2=b.new_context(viewport=vp,is_mobile=mob,has_touch=mob);p2=c2.new_page();csp=[];p2.on('console',lambda m: csp.append(m.text) if 'Content Security Policy' in m.text else None);p2.on('pageerror',lambda e: csp.append(str(e)))
+        p2.goto(pg.url.split('?')[0]);p2.wait_for_selector('#app button, #app input',timeout=15000);time.sleep(1.5)
+        for t in ['home','path','talk','prog','me']:
+            if p2.locator(f'[data-t={t}]').count() and p2.locator(f'[data-t={t}]').is_visible(): p2.click(f'[data-t={t}]');time.sleep(.4)
+        p2.screenshot(path=f'{SH}/{name}-csp.png');chk(not csp,'CSP rikkumisi pole: '+str(csp[:2]));c2.close()
         b.close()
 srv.terminate();mock.terminate()
 print('OK checks:',ok,'| errors:',errs or 'none')

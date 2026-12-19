@@ -342,3 +342,6 @@ button.plan{width:100%;text-align:left}.day5 .ch5{font-size:22px;line-height:1;c
 .node .st .nt5{color:var(--mut);font-weight:650}
 details.fold:not(.card)>summary{min-height:40px}
 .lv5{flex-wrap:wrap}.lv5 .grow{flex-basis:220px}
+/* v28: klaviatuur lahti (iPhone) – tund ja tagasiside jäävad klaviatuuri kohale */
+html.kb .ses{bottom:var(--kb,0px);padding-bottom:10px}
+html.kb .sheet{bottom:var(--kb,0px);padding-bottom:14px}

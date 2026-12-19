@@ -42,3 +42,14 @@
 - config.php: lisatud tts_url, tts_host, tts_voice (varukoopia config.php.bak-20261219). `me` → en:true; puuduv lause tehakse VPS-is ~5 s, seejärel vahemälust <1 s.
 - Serveri gen_en.py (kokoro/, varukoopia gen_en.py.bak) küsib nüüd klippe VPS-ist (~2 s/tk) – repo server-tools/gen_en.py on veel vana kohalik variant.
 - Kontrollimata: hääle kvaliteet kõrvaga, iPhone.
+
+## v28 (2026-12-19) – auditi jääk tehtud
+- Kirjaviga: kirjutamis- ja dikteerimisharjutuses „Peaaegu – kirjaviga“, vale sõna punasega (app5 `typed7`).
+- Variandid: Briti/Ameerika kirjapilt ja tavalised sünonüümid võrdsed (`EQ7`, `score` ümbris); numbrid ja lühivormid olid juba `norm`-is. Lausepõhiseid käsitsi variante EI ole.
+- iPhone'i klaviatuur: `visualViewport` → `html.kb`, `--kb` (tund ja tagasiside klaviatuuri kohal). iPhone'is kontrollimata.
+- Mikrofon: 2× „Ei kuulnud“ → nupp „jätka ilma mikrofonita“.
+- Sünk: klient saadab `srv` (serveri seis, millelt lähtus); erinevuse korral 409 → `merge7` liidab kaardi/päeva kaupa → uus salvestus. Vana klient (ilma `srv`) töötab vana reegliga.
+- API: tts piirangud (kasutaja 3000/p, külaline 400/p, kokku 8000/p; inglise VPS 4000/p), AI 900/p IP kohta üle kontode. CSP meta index.html-is (script-src 'self'; inline onclick eemaldatud).
+- e2e: 306 kontrolli (testid jooksevad bypass_csp-ga, eraldi kontekst kontrollib CSP-d päriselt).
+- Live: v28, räsid = repo; arvutivaade live'is avatud ja korras. Varukoopia londonspeak-varukoopia-20261219-v27.
+- TEGEMATA: e-posti kinnitus enne AI-d; lausepõhised vastusevariandid; FSRS hindamine kord päevas; iPhone/WebKit test.

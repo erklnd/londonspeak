@@ -139,3 +139,41 @@ const NEG5=/\b(not|never|no|nobody|nothing|none)\b/g,ART5=/\b(a|an|the)\b/g;
 const score6=score;score=function(t,alts,f){let r=score6(t,alts,f);if(!f)return r;const lo=x=>norm(x).join(' '),said=lo((alts&&alts[0])||''),tg=lo(t);
   if(r.sc<0.97){const eq=x=>x.replace(/\bhello\b/g,'hi').replace(ART5,'').replace(/\s+/g,' ').trim();if(eq(said)&&eq(said)===eq(tg))r=Object.assign({},r,{sc:0.97})}
   if(r.sc>=0.85&&(tg.match(NEG5)||[]).length!==(said.match(NEG5)||[]).length)r=Object.assign({},r,{sc:0.6});return r};
+
+/* ===== v28: kirjaviga, õigekirja variandid, klaviatuur, mikrofoni varuvariant, kahe seadme liitmine ===== */
+/* Briti ja Ameerika kirjapilt ning tavalised sünonüümid loetakse samaks sõnaks */
+const EQ7={colour:'color',colours:'colors',favourite:'favorite',neighbour:'neighbor',neighbours:'neighbors',behaviour:'behavior',organise:'organize',organised:'organized',realise:'realize',realised:'realized',apologise:'apologize',recognise:'recognize',mum:'mom',mummy:'mom',yeah:'yes',yep:'yes',tv:'television',grey:'gray',cheque:'check',programme:'program',metre:'meter',litre:'liter',centre:'center',theatre:'theater',kilometre:'kilometer',travelling:'traveling',travelled:'traveled',cancelled:'canceled',jewellery:'jewelry',pyjamas:'pajamas',tyre:'tire',licence:'license',practise:'practice',defence:'defense',alright:'okay',till:'until'};
+const can7=x=>norm(x).map(w=>EQ7[w]||w).join(' ');
+const score8=score;score=function(t,alts,f){let r=score8(t,alts,f);if(r.sc>=0.999||!alts||!alts.length)return r;const ct=can7(t),ca=alts.map(can7);if(ct===norm(t).join(' ')&&ca.every((c,i)=>c===norm(alts[i]).join(' ')))return r;
+  const r2=score8(ct,ca,f);if(r2.sc>r.sc){const k=Math.max(0,ca.indexOf(r2.said)),orig=norm(alts[k]);let n=0;r=Object.assign({},r2,{said:alts[k],ops:r2.ops.map(o=>o.t==='miss'?o:{t:o.t,w:orig[n++]||o.w})})}return r};
+/* kirjutamisharjutused: üks vale täht = „Peaaegu – kirjaviga“, mitte viga; näitame, kus täht valesti läks */
+function typed7(it,sKey,pre){const ta=$('#ta'),ck=$('#ck');if(!ta||!ck)return;ck.onclick=()=>{ta.blur();const v=ta.value,r=score(it.en,[v],true),r0=score(it.en,[v],false),ok=r.sc>=0.85,typo=ok&&r0.sc<r.sc-1e-9&&r0.ops.some(o=>o.t!=='ok');
+  sk(sKey,ok?1:0);result(ok,it,ok&&!typo&&r.sc>=0.97?3:ok?2:1,pre+`<div class="sm" style="margin-bottom:12px">Sinu vastus: ${opsHtml(typo?r0.ops:r.ops)}</div>`+(typo?'<div class="xs mut" style="margin:-6px 0 12px">Punasega märgitud sõnas on kirjaviga. Õige kirjapilt on üleval.</div>':''));
+  if(typo){const h=$('#ses .sheet h3');if(h)h.textContent='Peaaegu – kirjaviga'}}}
+const exType7=exType;exType=function(s,it){exType7(s,it);typed7(it,'type','')};
+const exDict7=exDict;exDict=function(s,it){exDict7(s,it);typed7(it,'pick',`<div class="sm" style="margin-bottom:4px">${esc(it.et)}</div>`)};
+/* mikrofon: kui kaks korda järjest midagi ei kuuldud, pakume kohe jätkamist ilma mikrofonita */
+let nf7=0;const doMic7=doMic;doMic=async function(t){const r=await doMic7(t);const h=$('#hd');if(r)nf7=0;else if(h&&/Ei kuulnud/.test(h.textContent)&&++nf7>=2&&!$('#nm7')){
+  h.insertAdjacentHTML('afterend','<button class="btn ghost" id="nm7" style="margin:6px 0 10px">Mikrofon ei kuule – jätka ilma mikrofonita</button>');$('#nm7').onclick=()=>{nf7=0;sesNoMic=true;toast('Jätkame selles tunnis ilma mikrofonita');step()}}return r};
+/* iPhone’i klaviatuur: hoiame sisestusvälja ja nupu klaviatuuri kohal */
+if(window.visualViewport){const vv=visualViewport,de=document.documentElement,f=()=>{const kb=Math.max(0,Math.round(innerHeight-vv.height-vv.offsetTop)),on=kb>80;de.style.setProperty('--kb',(on?kb:0)+'px');de.classList.toggle('kb',on);
+  if(on){const a=document.activeElement;if(a&&/INPUT|TEXTAREA/.test(a.tagName))setTimeout(()=>{try{a.scrollIntoView({block:'center'})}catch(e){}},60)}};vv.addEventListener('resize',f);vv.addEventListener('scroll',f)}
+/* kaks seadet: serveri ja seadme seis liidetakse kaardi kaupa, keegi ei kirjuta teise edenemist üle */
+function merge7(L,R){const cl=x=>JSON.parse(JSON.stringify(x||{})),lb=(L.updatedAt||0)>=(R.updatedAt||0),B=cl(lb?L:R),O=lb?R:L;
+  for(const k of ['cards','days','badges','mist','tests','exams'])if(!B[k]||typeof B[k]!=='object'||Array.isArray(B[k]))B[k]={};
+  for(const[id,c]of Object.entries(O.cards||{})){const b=B.cards[id];if(!b||(c.reps||0)>(b.reps||0)||((c.reps||0)===(b.reps||0)&&(c.last||0)>(b.last||0))){B.cards[id]=cl(c);if((O.mist||{})[id])B.mist[id]=O.mist[id];else delete B.mist[id]}}
+  for(const[d,v]of Object.entries(O.days||{})){const b=B.days[d];if(!b)B.days[d]=cl(v);else for(const k in v)if(typeof v[k]==='number')b[k]=Math.max(b[k]||0,v[k])}
+  for(const k in O.badges||{})if(!B.badges[k])B.badges[k]=O.badges[k];
+  for(const k of ['tests','exams'])for(const[u,v]of Object.entries(O[k]||{}))if(!B[k][u]||((v&&v.s)||0)>((B[k][u]&&B[k][u].s)||0))B[k][u]=cl(v);
+  const seen=new Set((B.myw=Array.isArray(B.myw)?B.myw:[]).map(w=>w.en+'|'+w.et));for(const w of O.myw||[])if(!seen.has(w.en+'|'+w.et))B.myw.push(cl(w));
+  for(const k in O.sk||{})if(Array.isArray(O.sk[k])&&(!B.sk||!B.sk[k]||(O.sk[k][1]||0)>(B.sk[k][1]||0))){B.sk=B.sk||{};B.sk[k]=O.sk[k].slice()}
+  B.onb=!!(L.onb||R.onb);return B}
+const key7=o=>JSON.stringify([o.cards,o.days,o.badges,o.mist,o.tests,o.exams,o.myw,o.sk,o.set,o.onb,o.level]);
+function adopt7(R,reboot){const before=key7(S),m=merge7(S,R);m.srv=R.updatedAt;m.updatedAt=R.updatedAt;S=hydrate(m);regMy();const need=key7(S)!==key7(hydrate(R));
+  if(need)S.updatedAt=Math.max(Date.now(),(R.updatedAt||0)+1);localStorage.setItem(LS,JSON.stringify(S));if(need){clearTimeout(syncT);syncT=setTimeout(push,400)}
+  if(key7(S)!==before&&sesClosed())reboot?boot2():render()}
+push=async function(){if(!USER||USER.guest||!S.updatedAt)return;try{const sent=S.updatedAt,r=await apiPost('state',Object.assign({},S,{srv:S.srv||0}));
+  if(r.status===409){const j=await r.json();if(j.newer)adopt7(j.newer,false)}else if(r.ok){S.srv=sent;localStorage.setItem(LS,JSON.stringify(S))}}catch(e){}};
+pull=async function(){try{const r=await fetch('api.php?a=state',{cache:'no-store'});if(!r.ok)return;const j=await r.json();
+  if(!j||!j.updatedAt){if(S.updatedAt)push();return}if(j.updatedAt===S.srv){if((S.updatedAt||0)>j.updatedAt)push();return}adopt7(j,true)}catch(e){}};
+document.addEventListener('click',e=>{if(e.target.closest('[data-reload]'))location.reload()});

@@ -227,7 +227,8 @@ case 'state': {
         $j = json_decode($raw ?: '', true);
         if (!is_array($j) || !isset($j['updatedAt'])) out(['error' => 'bad state'], 400);
         $old = q('SELECT json, updated_at FROM state WHERE user_id = ?', [$id])->fetch(PDO::FETCH_ASSOC);
-        if ($old && (int)$old['updated_at'] > (int)$j['updatedAt']) {
+        // uus klient saadab 'srv' = serveri seis, millelt ta lähtus; kui vahepeal on teine seade salvestanud, peab klient enne liitma
+        if ($old && (array_key_exists('srv', $j) ? (int)$old['updated_at'] !== (int)$j['srv'] : (int)$old['updated_at'] > (int)$j['updatedAt'])) {
             http_response_code(409); header('Content-Type: application/json'); echo '{"ok":false,"newer":' . $old['json'] . '}'; exit;
         }
         q('INSERT OR REPLACE INTO state(user_id, json, updated_at) VALUES(?,?,?)', [$id, $raw, (int)$j['updatedAt']]);
@@ -248,6 +249,7 @@ case 'tts': { // lubatud ka külalisele
             $tu = (string)($CFG['tts_url'] ?? '');
             if ($tu === '') out(['error' => 'not generated'], 404);
             rl('ttsen:' . ($uid ?: ip()), $uid ? 1500 : 300, 86400);
+            rl('ttsen:all', 4000, 86400);
             $ch = curl_init($tu . '?v=' . rawurlencode((string)($CFG['tts_voice'] ?? 'af_heart')) . '&t=' . rawurlencode($t));
             curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 25, CURLOPT_CONNECTTIMEOUT => 5, CURLOPT_HTTPHEADER => empty($CFG['tts_host']) ? [] : ['Host: ' . $CFG['tts_host']]]);
             $wav = curl_exec($ch); $code = curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
@@ -264,7 +266,7 @@ case 'tts': { // lubatud ka külalisele
     $speed = max(0.5, min(2.0, (float)($_GET['s'] ?? 1)));
     $f = "$PRIV/tts/" . hash('sha256', "$v|$speed|$t") . '.wav';
     if (!is_file($f) || filesize($f) < 1000) {
-        if (!$uid) rl('tts:' . ip(), 400, 86400);
+        rl('tts:' . ($uid ? "u$uid" : ip()), $uid ? 3000 : 400, 86400); rl('tts:all', 8000, 86400);
         $ch = curl_init('https://api.tartunlp.ai/text-to-speech/v2');
         curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'Accept: audio/wav'],
             CURLOPT_POSTFIELDS => json_encode(['text' => $t, 'speaker' => $v, 'speed' => $speed], JSON_UNESCAPED_UNICODE), CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 30]);
@@ -291,6 +293,7 @@ case 'report': {
     $id = $uid; // 0 = külaline (ilma mäluta, IP-põhine limiit; lubatud ainult kui ai_guests on sees)
     if (!$hasKey || (!$id && empty($CFG['ai_guests']))) out(['error' => 'no_key'], 503);
     if ($id) { rl("ai:$id", 30, 60); rl("aid:$id", 600, 86400); } else { rl('aig:' . ip(), 15, 60); rl('aigd:' . ip(), 150, 86400); }
+    rl('aiip:' . ip(), 900, 86400); // sama IP mitme kontoga ei saa piirangust mööda
     rl('ai:all', 6000, 86400);
     $b = body();
     $level = preg_replace('/[^A-C0-9]/', '', (string)($b['level'] ?? 'A2')) ?: 'A2';
