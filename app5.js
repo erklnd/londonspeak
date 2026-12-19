@@ -1,0 +1,140 @@
+/* LondonSpeak app5.js – kursuse struktuur: õpieesmärgid, tunni ülesehitus (õpi → harjuta → test),
+   tunni test, tasemeeksam, tunnistus, õppekava ja metoodika. Laetakse pärast app4.js. */
+let GOALS={};const X5={snap:null};
+const CEFR={A1:'Saad aru lihtsatest igapäevastest väljenditest ja oskad end tutvustada.',A2:'Saad hakkama tavaolukordades: reis, pood, töö, lihtne vestlus.',B1:'Räägid tuttavatel teemadel vabalt ning saad tööl ja reisil iseseisvalt hakkama.',B2:'Suhtled soravalt ja täpselt ka erialastel teemadel.',C1:'Väljendad end paindlikult, nüansirikkalt ja professionaalselt.'};
+const PASS=80,tst=()=>S.tests||(S.tests={}),exm=()=>S.exams||(S.exams={});
+const TT=['type','build','gap','dict','build','type','gap','build','type','dict'];
+const testQ=ids=>ids.map((id,i)=>({t:TT[i%TT.length],id,again:1}));
+function firstScore(){const m=new Map();ss.log.forEach(x=>{if(!m.has(x.id))m.set(x.id,x.ok)});return Math.round([...m.values()].filter(Boolean).length/(m.size||1)*100)}
+const dEt=d=>{const p=String(d||'').split('-');return p.length===3?`${+p[2]}.${p[1]}.${p[0]}`:''};
+
+/* ---------- tunni leht ---------- */
+function startUnit(uid,direct){const u=C.units.find(x=>x.id===uid),ids=unitIds(u),nw=ids.filter(id=>!S.cards[id]);
+  const learn=()=>{X5.uid=uid;if(nw.length)return openSes(u.title,buildLearn(nw));openSes(u.title+' · kordamine',reviewQ(shuffle(ids)))};if(direct)return learn();
+  const p=unitProgress(u),t=tst()[uid],passed=t&&t.s>=PASS,learned=!nw.length,due=ids.filter(id=>S.cards[id]&&S.cards[id].due<=Date.now()).length;
+  const stp=(n,done,title,sub,cur)=>`<div class="plan${cur?' cur5':''}"><div class="chk ${done?'on':''}">${done?'✓':n}</div><div class="grow"><b>${title}</b><div class="sm mut">${sub}</div></div></div>`;
+  $('#ses').classList.remove('hide');document.body.style.overflow='hidden';
+  $('#ses').innerHTML=`<div class="hd"><button class="x" id="sx">✕</button><div class="grow"><b>Tund ${u.idx+1} / ${C.units.length}</b></div><span class="pill lvl">${u.level}</span></div>
+  <div class="stage" style="justify-content:flex-start"><div class="u5h"><div class="uico">${u.ic}</div><div><h1>${esc(u.title)}</h1><div class="mut sm" style="margin-top:4px">${passed?'Sooritatud · test '+t.s+'%':learned?'Õpitud · test tegemata':Math.round(p*100)+'% õpitud · ~'+Math.ceil(nw.length*0.9+2)+' min'}</div></div></div>
+   <div class="card flat"><div class="cap">Pärast seda tundi oskad</div><div class="g5">${esc(GOALS[uid]||('rääkida teemal „'+u.title+'“'))}</div></div>
+   <div class="card flat"><div class="cap" style="margin-bottom:2px">Tunni ülesehitus</div>
+    ${stp(1,learned,'Õpi',learned?'10 lauset õpitud':'10 lauset: kuula, korda järele, ehita, kirjuta',!learned)}
+    ${stp(2,learned&&!due,'Harjuta',learned?(due?due+' lauset ootab kordamist':'Kordamine on ajakohane'):'Kordamine õigel ajal, et laused jääksid meelde',false)}
+    ${stp(3,passed,'Test',t?'Parim tulemus '+t.s+'% · läbimiseks '+PASS+'%':'10 küsimust ilma vihjeteta · läbimiseks '+PASS+'%',learned&&!passed)}</div>
+   <div class="tipbox" style="margin:0 0 14px"><b>Reegel.</b> ${esc(u.tip)}</div>
+   <details class="card flat fold"><summary><h3>Tunni laused</h3><span class="sm mut">${u.items.length}</span></summary>${u.items.map(([et,en])=>`<div class="plan" style="padding:10px 0"><div class="grow"><div style="font-weight:650">${esc(en)}</div><div class="sm mut">${esc(et)}</div></div><button class="play" data-say="${esc(en)}" style="margin:0;padding:6px 10px">🔊</button></div>`).join('')}</details></div>
+  <div class="ctrl">${learned?`<div class="grid2"><button class="btn sec" id="ust">Korda</button><button class="btn" id="utest">${passed?'Tee test uuesti':'Tee test'}</button></div>`:`<button class="btn" id="ust">${p>0?'Jätka tundi':'Alusta tundi'}</button>`}</div>`;
+  $('#sx').onclick=closeOv;$$('[data-say]').forEach(b=>b.onclick=()=>sayEn(b.dataset.say));$('#ust').onclick=()=>{sfx.tap();learn()};const ub=$('#utest');if(ub)ub.onclick=()=>{sfx.tap();startTest(uid)}}
+
+/* ---------- tunni test ja tasemeeksam ---------- */
+function startTest(uid){const u=C.units.find(x=>x.id===uid);
+  openSes('Test · '+u.title,testQ(shuffle(unitIds(u))),{mode:'test',perfectable:false,onDone:()=>{const sc=firstScore(),t=tst(),old=t[uid]?t[uid].s:0;t[uid]={s:Math.max(old,sc),d:ymd()};if(sc>=PASS&&old<PASS)addXP(20);save();
+    testResult(u.title,sc,()=>startTest(uid),sc>=PASS?null:()=>startUnit(uid,true))}})}
+function testResult(title,sc,again,fix,cert){const ok=sc>=PASS;
+  overlay(ok?'Sooritatud':'Seekord jäi alla',`<div class="res5"><div class="ring" style="--p:${sc};--c:var(${ok?'--ok':'--bad'});margin:0 auto"><i>${sc}%<small>vaja ${PASS}%</small></i></div><h2 style="margin:16px 0 6px">${esc(title)}</h2>
+   <p class="mut">${ok?'Tulemus on salvestatud sinu arengusse.':'Vead lisati kordamisse. Korda teemat ja proovi uuesti.'}</p></div>
+   ${cert?'<button class="btn" id="r5c">Vaata tunnistust</button>':''}${fix?'<button class="btn" id="r5f">Korda teemat</button>':''}<button class="btn sec" id="r5a" style="margin-top:10px">Tee uuesti</button><button class="btn ghost" id="r5x" style="margin-top:6px">Sulge</button>`);
+  $('#r5a').onclick=again;$('#r5x').onclick=()=>{closeOv();render()};if(fix)$('#r5f').onclick=fix;if(cert)$('#r5c').onclick=cert;if(ok)sfx.win()}
+function examIntro(L){const e=exm()[L],n=C.units.filter(u=>u.level===L).length;
+  overlay('Tasemeeksam '+L,`<div class="u5h"><div class="uico">🎓</div><div><h1>${L} · ${LVN[L]}</h1><div class="mut sm" style="margin-top:4px">${e?'Parim tulemus '+e.s+'% · '+dEt(e.d):'Tegemata'}</div></div></div>
+   <div class="card flat"><div class="cap">Mida eksam kontrollib</div><div class="g5">${CEFR[L]}</div></div>
+   <div class="card flat"><div class="plan"><div class="chk on">20</div><div class="grow"><b>20 küsimust</b><div class="sm mut">Valik taseme kõigist ${n} tunnist · umbes 10 minutit</div></div></div>
+    <div class="plan"><div class="chk on">✎</div><div class="grow"><b>Kirjutamine, lauseehitus, lüngad, etteütlus</b><div class="sm mut">Ilma vihjeteta ja ilma kordusvõimaluseta</div></div></div>
+    <div class="plan"><div class="chk on">%</div><div class="grow"><b>Läbimiseks ${PASS}%</b><div class="sm mut">Sooritajale tunnistus, mille saab printida või PDF-ina salvestada</div></div></div></div>
+   <div class="sm mut" style="margin-bottom:14px">Eksam ei muuda sinu õpitud lausete seisu – võid proovida ka siis, kui tase pole lõpuni õpitud.</div>
+   <button class="btn" id="e5go">Alusta eksamit</button>${e&&e.s>=PASS?'<button class="btn sec" id="e5c" style="margin-top:10px">Vaata tunnistust</button>':''}`);
+  $('#e5go').onclick=()=>startExam(L);const c=$('#e5c');if(c)c.onclick=()=>showCert(L)}
+function startExam(L){let ids=[];C.units.filter(u=>u.level===L).forEach(u=>{ids=ids.concat(shuffle(unitIds(u)).slice(0,2))});ids=shuffle(ids).slice(0,20);
+  const d=today();X5.snap={cards:new Set(Object.keys(S.cards)),mist:JSON.stringify(S.mist),sk:JSON.stringify(S.sk),day:[d.rev,d.ok,d.nw]};
+  openSes('Tasemeeksam '+L,testQ(ids),{mode:'exam',perfectable:false,onDone:()=>{const sc=firstScore(),e=exm(),old=e[L]?e[L].s:0;if(sc>old)e[L]={s:sc,d:ymd()};if(sc>=PASS&&old<PASS)addXP(100);save();
+    testResult('Tasemeeksam '+L+' · '+LVN[L],sc,()=>startExam(L),null,sc>=PASS?()=>showCert(L):null)}})}
+/* eksam ei tohi õpitud kaarte ega vigade loendit muuta: taasta seis, kui eksamisessioon sulgub */
+const closeSes0=closeSes;closeSes=function(){if(X5.snap){for(const id of Object.keys(S.cards))if(!X5.snap.cards.has(id))delete S.cards[id];try{S.mist=JSON.parse(X5.snap.mist);S.sk=JSON.parse(X5.snap.sk);const d=today();[d.rev,d.ok,d.nw]=X5.snap.day}catch(e){}X5.snap=null;save()}closeSes0()};const clrU5=()=>{X5.uid=null};
+
+/* ---------- tunnistus ---------- */
+function showCert(L){const e=exm()[L];if(!e||e.s<PASS)return;const nm=USER&&!USER.guest&&USER.name?USER.name:'';
+  overlay('Tunnistus',`<div class="cert"><div class="c-logo">London<b>Speak</b></div><div class="c-cap">Tunnistus</div>
+   <div class="c-name">${nm?esc(nm):'<span class="mut">Nimi lisandub, kui lood konto</span>'}</div><div class="c-txt">on sooritanud inglise keele tasemeeksami</div><div class="c-lv">${L} · ${LVN[L]}</div>
+   <div class="c-txt">tulemusega <b>${e.s}%</b></div><div class="c-row"><span>${dEt(e.d)}</span><span>LS-${L}-${e.d.replace(/-/g,'')}-${String(USER&&USER.id||0).padStart(4,'0')}</span></div>
+   <div class="c-note">LondonSpeaki kursuse sisemine tasemeeksam CEFR-i taseme ${L} sisu põhjal. Ei ole ametlik riiklik ega rahvusvaheline keeleeksam.</div></div>
+   <button class="btn" id="c5p">Prindi või salvesta PDF</button>`);$('#c5p').onclick=()=>window.print()}
+
+/* ---------- õppekava ja metoodika ---------- */
+function showCourse(){const row=L=>{const us=C.units.filter(u=>u.level===L),done=us.filter(u=>unitProgress(u)>=1).length,ps=us.filter(u=>(tst()[u.id]||{}).s>=PASS).length,e=exm()[L];
+    return `<div class="plan"><div class="chk ${e&&e.s>=PASS?'on':''}">${L}</div><div class="grow"><b>${LVN[L]} · ${us.length} tundi</b><div class="sm mut">${CEFR[L]}</div><div class="sm" style="margin-top:4px">Õpitud ${done}/${us.length} · teste ${ps}/${us.length} · eksam ${e?e.s+'%':'tegemata'}</div></div></div>`};
+  const m=(t,s)=>`<div class="plan"><div class="grow"><b>${t}</b><div class="sm mut">${s}</div></div></div>`;
+  overlay('Õppekava ja metoodika',`<div class="card flat"><div class="cap">Kursus</div>${LEVELS.map(row).join('')}</div>
+   <div class="card flat"><div class="cap">Kuidas iga tund on üles ehitatud</div>
+    ${m('1. Õpi','Kuulad lauset eesti ja inglise keeles, kordad järele, ehitad sõnadest ja kirjutad. Iga lause läbib mitu harjutust.')}
+    ${m('2. Harjuta','Mälualgoritm (FSRS) toob lause tagasi vahetult enne unustamist: algul päeva, siis nädala, siis kuu pärast.')}
+    ${m('3. Test','10 küsimust ilma vihjeteta. Läbimiseks '+PASS+'%. Vead lähevad automaatselt kordamisse.')}
+    ${m('Tasemeeksam','Iga taseme lõpus 20 küsimust kõigist tundidest. Sooritajale tunnistus.')}</div>
+   <div class="card flat"><div class="cap">Põhimõtted</div>
+    ${m('Terved laused, mitte üksiksõnad','Õpid kohe kasutatavaid lauseid; grammatikareegel tuleb iga tunni juurde lühidalt ja näidetega.')}
+    ${m('Rääkimine algusest peale','Hääldusharjutused, rollimängud ja AI-vestlus, mis jätab sinu vead meelde ja kordab neid.')}
+    ${m('Vähe ja iga päev','10–15 minutit päevas annab rohkem kui tund kord nädalas. Päeva plaan ütleb, mida täna teha.')}
+    ${m('Mõõdetav areng','Tasemed vastavad Euroopa keeleõppe raamdokumendi (CEFR) astmetele A1–C1.')}</div>`)}
+
+/* ---------- õpirada: taseme kirjeldus ja eksam; areng: testid ja tunnistused; avaleht: õppekava ---------- */
+const I5=d=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const IC5={gram:I5('<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5"/><path d="M9 8h6"/>'),dict:I5('<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>'),story:I5('<path d="M12 6c-2-1.5-5-2-8-1.5v13c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5v-13c-3-.5-6 0-8 1.5z"/><path d="M12 6v13"/>'),exam:I5('<path d="m2.5 9 9.5-4.5L21.5 9 12 13.5z"/><path d="M6.5 11.5V16c1.5 1.5 3.5 2 5.5 2s4-.5 5.5-2v-4.5"/><path d="M21.5 9v5"/>')};
+const vPath0=vPath;vPath=function(){const p=vPath0().replace('📖 Grammatika',IC5.gram+'Grammatika').replace('🔎 Sõnastik',IC5.dict+'Sõnastik').replace('📚 Lood',IC5.story+'Lood').split('<div class="path">');
+  return p.map((s,i)=>{if(!i)return s;const L=LEVELS[i-1],e=exm()[L],ok=e&&e.s>=PASS;
+    return `<div class="lv5"><div class="grow sm mut">${CEFR[L]}</div><button class="play${ok?' ok5':''}" data-x5="exam:${L}">${IC5.exam}${ok?'Eksam '+e.s+'%':'Tasemeeksam'}</button></div><div class="path">`+s}).join('')};
+const knowCard5=knowCard;knowCard=function(){const all=C.units.length,ps=C.units.filter(u=>(tst()[u.id]||{}).s>=PASS).length;
+  return knowCard5()+`<div class="card"><div class="row"><h3 class="grow">Testid ja tunnistused</h3><button class="play" data-x5="course" style="margin:0">Õppekava</button></div>
+   <div class="sm mut" style="margin:6px 0 10px">Tunnitestid sooritatud: <b style="color:var(--tx)">${ps} / ${all}</b></div>
+   <div class="ex5">${LEVELS.map(L=>{const e=exm()[L],ok=e&&e.s>=PASS;return `<button class="xb5${ok?' on':''}" data-x5="${ok?'cert':'exam'}:${L}"><b>${L}</b><span>${e?e.s+'%':'–'}</span></button>`}).join('')}</div></div>`};
+const homeExtras5=homeExtras;homeExtras=function(){return homeExtras5()+'<button class="lrow" data-x5="course"><span class="ico">📘</span><span class="grow"><b>Õppekava ja metoodika</b><span class="sm mut">Kuidas kursus on üles ehitatud ja kuhu sa jõuad</span></span><span class="go">›</span></button>'};
+document.addEventListener('click',e=>{const el=e.target.closest('[data-x5]');if(!el)return;const [a,v]=el.dataset.x5.split(':');sfx.tap();
+  if(a==='exam')examIntro(v);else if(a==='cert')showCert(v);else if(a==='course')showCourse()});
+fetch('goals.json?v=26').then(r=>r.json()).then(j=>{GOALS=j}).catch(()=>{});
+
+/* vanast veast jäänud toore JSON-iga vestlusmullid: puhasta salvestatud vestlus enne avamist */
+const startFriend5=window.startFriend;window.startFriend=function(sc){try{const k=LS+'.chat',h=JSON.parse(localStorage.getItem(k)||'[]');if(Array.isArray(h)){const c=h.filter(m=>!/^\s*\{?\s*(&quot;|")reply/.test(String(m&&m.text||'')));if(c.length!==h.length)localStorage.setItem(k,JSON.stringify(c))}}catch(e){}return startFriend5(sc)};
+
+/* sama harjutus ei tule kaks korda järjest; testis ja eksamis on päises küsimuse number */
+function dedupQ(q){q.forEach(x=>{const it=ITEM[x.id];if(it&&!/\s/.test(it.en.trim())&&(x.t==='build'||x.t==='gap'))x.t='type'});const ty=x=>x.t==='speak'&&!canSpeak()?(x.alt||'build'):x.t;for(let i=1;i<q.length;i++)if(q[i].id===q[i-1].id&&ty(q[i])===ty(q[i-1])){if(i+1<q.length){const x=q[i];q[i]=q[i+1];q[i+1]=x}else{q.splice(i,1);i--}}return q}
+const openSes5=openSes;openSes=function(t,q,o){return openSes5(t,dedupQ(q),o)};
+/* iga harjutuse juures selge tööjuhis: mida täpselt teha */
+const HOW5={'Kuula ja vali':'Kuula ingliskeelset lauset ja vali selle õige tähendus.','Ehita lause':'Pane sõnad õigesse järjekorda.','Täida lünk':'Vali lünka sobiv sõna.','Kirjuta inglise keeles':'Tõlgi lause ja kirjuta see inglise keeles.','Ütle inglise keeles':'Vajuta mikrofoni ja ütle see lause inglise keeles.','Kuula ja kirjuta':'Kuula lauset ja kirjuta täpselt, mida kuulsid.'};
+const shell5=shell;shell=function(a,b,k){shell5(a,b,k);const kd=$('#ses .kind'),hw=k==='Uus lause'?(canSpeak()?'Kuula lauset ja ütle see valjult järele.':'Kuula lauset ja loe see valjult kaasa.'):HOW5[k];if(kd&&hw)kd.insertAdjacentHTML('afterend','<div class="how5">'+hw+'</div>');
+  const st=$('#ses .stage');if(st&&ss.title&&Q.length)st.insertAdjacentHTML('afterbegin','<div class="ctx5">'+esc(ss.title)+' · '+Math.min(qi+1,Q.length)+' / '+Q.length+'</div>');const cb=$('#ses .combo');if(cb&&ss.combo>=3&&ss.mode!=='test'&&ss.mode!=='exam')cb.textContent=ss.combo+' järjest';
+  const mc=$('#ses #mic');if(mc&&!$('#ml5'))mc.insertAdjacentHTML('afterend','<div class="sm mut" id="ml5" style="text-align:center;margin:-2px 0 10px">Vajuta ja räägi</div>');if(ss.mode==='test'||ss.mode==='exam'){const c=$('#ses .combo');if(c)c.textContent=''}};
+/* eesti „ta“ on sootu: he/she, his/her loetakse võrdselt õigeks */
+const SWG={he:'she',she:'he',"he's":"she's","she's":"he's",his:'her',himself:'herself',herself:'himself'};
+const score5=score;score=function(t,alts,f){let r=score5(t,alts,f);const s=String(t).replace(/[A-Za-z']+/g,w=>{const v=SWG[w.toLowerCase()];return v?(w[0]===w[0].toUpperCase()?v[0].toUpperCase()+v.slice(1):v):w});if(s!==t){const r2=score5(s,alts,f);if(r2.sc>r.sc)r=r2}return r};
+
+/* tunni sulgemise kinnitus äpi enda aknas (mitte brauseri confirm) */
+confirmClose=function(){if(!(qi>0&&qi<Q.length))return closeSes();if($('#cf5'))return;const tx=ss.mode==='exam'||ss.mode==='test',d=document.createElement('div');d.id='cf5';
+  d.style.cssText='position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center;padding:16px;padding-bottom:calc(16px + env(safe-area-inset-bottom))';
+  d.innerHTML=`<div class="card" style="width:100%;max-width:520px;margin:0"><h3>Lõpetada ${ss.mode==='exam'?'eksam':ss.mode==='test'?'test':'tund'}?</h3><p class="mut" style="margin:6px 0 16px">${tx?'Pooleli jäänud katse tulemust ei salvestata.':'Edenemine salvestub ja saad hiljem samast kohast jätkata.'}</p><button class="btn" id="cf5n">${ss.mode==='exam'?'Jätka eksamit':ss.mode==='test'?'Jätka testi':'Jätka õppimist'}</button><button class="btn ghost" id="cf5y" style="margin-top:8px">Lõpeta</button></div>`;
+  document.body.appendChild(d);$('#cf5n').onclick=()=>d.remove();$('#cf5y').onclick=()=>{d.remove();closeSes()};d.onclick=e=>{if(e.target===d)d.remove()}};
+/* teema vahetub kohe valimisel */
+document.addEventListener('change',e=>{if(e.target&&e.target.id==='thm'){S.set.theme=e.target.value;applyTheme();save()}});
+
+/* uue lause tutvustus: üks selge tegevus korraga – kuula, ütle järele, alles siis „Edasi“ */
+IC5.snd=I5('<path d="M4 9.5v5h3.5L12 18V6L7.5 9.5z"/><path d="M15.5 9a4 4 0 0 1 0 6"/><path d="M18 6.5a7.5 7.5 0 0 1 0 11"/>');
+function exIntro(s,it){const sp=canSpeak(),tip=s.tip?`<div class="tipbox" style="margin-top:16px">💡 ${esc(s.tip)}</div>`:'';
+  shell(`<div class="in5"><div class="en">${enHtml(it.en)}</div><div class="et">${esc(it.et)}</div></div>
+   <div class="ls5"><button class="play on5" id="pn">${IC5.snd}Kuula</button><button class="play" id="ps">Aeglaselt</button><button class="play" id="pe">Eesti keeles</button></div>
+   <div class="xs dim" style="margin-top:12px">Puuduta sõna, et näha selle tähendust.</div>${tip}`,
+   (sp?`<div class="heard" id="hd"></div><div class="score" id="sc"></div><button class="mic" id="mic" aria-label="Ütle lause järele">${MIC}</button><div class="sm mut" id="ml5" style="text-align:center;margin:-2px 0 10px">Vajuta ja ütle lause järele</div>`:'')+`<button class="btn${sp?' ghost':''}" id="nx">${sp?'Jäta rääkimine vahele':'Edasi'}</button>`,'Uus lause');
+  const seq=async()=>{if(await sayEt(it.et)){await sleep(200);await sayEn(it.en)}};
+  $('#pe').onclick=()=>{stopAudio();sayEt(it.et)};$('#pn').onclick=()=>{stopAudio();sayEn(it.en)};$('#ps').onclick=()=>{stopAudio();sayEn(it.en,0.6)};
+  if(sp)$('#mic').onclick=async()=>{const r=await doMic(it.en);if(!r)return;sk('pron',r.sc);if(r.sc>=0.9){sfx.ok();addXP(1)}else sfx.tap();
+    const n=$('#nx'),l=$('#ml5');if(n){n.className='btn';n.textContent='Edasi'}if(l)l.textContent=r.sc>=0.9?'Väga hea! Liigu edasi.':'Proovi uuesti või liigu edasi.'};
+  $('#nx').onclick=()=>{addXP(1);next()};if(S.set.autoplay)seq()}
+
+/* test ja eksam: kohe tulemus (mitte „Tubli töö“ enne läbikukkumise teadet); tunni lõpus pakutakse testi */
+const finish5=finish;finish=function(){if(ss.mode==='test'||ss.mode==='exam'){trackTime();const f=ss.onDone;closeSes();return f&&f()}
+  const uid=X5.uid;finish5();const u=uid&&C.units.find(x=>x.id===uid),b=$('#fin');
+  if(u&&b&&unitProgress(u)>=1&&!((tst()[uid]||{}).s>=PASS)){b.textContent='Tee tunni test (10 küsimust)';b.onclick=()=>{closeSes();startTest(uid)};
+    b.insertAdjacentHTML('afterend','<button class="btn ghost" id="fin5" style="margin-top:8px">Hiljem</button>');$('#fin5').onclick=()=>{closeSes();ss.onDone&&ss.onDone()}}X5.uid=null};
+/* väljamõeldud rivaalidega „liiga“ on eemaldatud */
+leagueCard=function(){return ''};
+/* vastuse kontroll: hi/hello ja artiklid ei tee õiget vastust valeks; puuduv eitus teeb vastuse alati valeks */
+const NEG5=/\b(not|never|no|nobody|nothing|none)\b/g,ART5=/\b(a|an|the)\b/g;
+const score6=score;score=function(t,alts,f){let r=score6(t,alts,f);if(!f)return r;const lo=x=>norm(x).join(' '),said=lo((alts&&alts[0])||''),tg=lo(t);
+  if(r.sc<0.97){const eq=x=>x.replace(/\bhello\b/g,'hi').replace(ART5,'').replace(/\s+/g,' ').trim();if(eq(said)&&eq(said)===eq(tg))r=Object.assign({},r,{sc:0.97})}
+  if(r.sc>=0.85&&(tg.match(NEG5)||[]).length!==(said.match(NEG5)||[]).length)r=Object.assign({},r,{sc:0.6});return r};

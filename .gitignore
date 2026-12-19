@@ -1,0 +1,5 @@
+node_modules/
+tests/shots/
+*.sqlite*
+config.php
+*.log

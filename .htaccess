@@ -1,0 +1,23 @@
+Options -Indexes
+<FilesMatch "\.(md|sh|log|bak|zip)$">
+  Require all denied
+</FilesMatch>
+<Files "warm.php">
+  Require all denied
+</Files>
+<IfModule mod_headers.c>
+  Header always set X-Frame-Options "SAMEORIGIN"
+  Header always set Referrer-Policy "same-origin"
+  Header always set Permissions-Policy "microphone=(self), camera=(), geolocation=()"
+</IfModule>
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE text/html application/json application/javascript image/svg+xml
+</IfModule>
+<IfModule mod_headers.c>
+  <FilesMatch "\.(js|css|png|svg|json)$">
+    Header set Cache-Control "public, max-age=2592000"
+  </FilesMatch>
+  <FilesMatch "^(sw\.js|manifest\.json)$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+</IfModule>

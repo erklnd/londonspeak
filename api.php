@@ -1,0 +1,460 @@
+<?php
+declare(strict_types=1);
+/**
+ * LondonSpeak API v4 — kontod (SQLite), sünk, AI-sõber mäluga, TTS.
+ * Privaatsed andmed: ~/londonspeak-private (ls.sqlite, sessions/, tts/, config.php).
+ */
+const ET_SPEAKERS = ['mari','albert','kalev','külli','meelis','tambet','vesta','liivika','peeter','indrek','lee','kylli'];
+const MODEL = 'claude-haiku-5-5';
+
+$PRIV = dirname(__DIR__, 2) . '/londonspeak-private';
+foreach ([$PRIV, "$PRIV/tts", "$PRIV/sessions"] as $d) { if (!is_dir($d)) @mkdir($d, 0700, true); }
+$CFG = is_file("$PRIV/config.php") ? (array)(include "$PRIV/config.php") : [];
+$https = !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
+$base = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/')), '/') . '/';
+
+ini_set('session.gc_maxlifetime', '7776000');
+ini_set('session.use_strict_mode', '1');
+session_save_path("$PRIV/sessions");
+session_name('lssid');
+session_set_cookie_params(['lifetime' => 7776000, 'path' => $base, 'secure' => $https, 'httponly' => true, 'samesite' => 'Lax']);
+session_start();
+if (empty($_SESSION['csrf'])) $_SESSION['csrf'] = bin2hex(random_bytes(16));
+$uid = (int)($_SESSION['uid'] ?? 0);
+$csrf = (string)$_SESSION['csrf'];
+$a = (string)($_GET['a'] ?? '');
+if (!in_array($a, ['register', 'login', 'logout', 'magic_login', 'delete'], true)) session_write_close();
+
+header('X-Content-Type-Options: nosniff');
+
+function out(mixed $data, int $code = 200): never {
+    http_response_code($code);
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: no-store');
+    echo json_encode($data, JSON_UNESCAPED_UNICODE);
+    exit;
+}
+function body(): array {
+    $j = json_decode(file_get_contents('php://input', false, null, 0, 2_000_000) ?: '[]', true);
+    return is_array($j) ? $j : [];
+}
+function db(): PDO {
+    static $d = null;
+    if ($d) return $d;
+    global $PRIV;
+    $d = new PDO("sqlite:$PRIV/ls.sqlite");
+    $d->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+    $d->exec('PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000;');
+    $d->exec('CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, name TEXT NOT NULL, email TEXT NOT NULL UNIQUE, pass TEXT NOT NULL, is_admin INTEGER DEFAULT 0, created INTEGER, last_seen INTEGER);
+      CREATE TABLE IF NOT EXISTS state(user_id INTEGER PRIMARY KEY, json TEXT NOT NULL, updated_at INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS memory(id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, fact TEXT NOT NULL, created INTEGER);
+      CREATE TABLE IF NOT EXISTS convo(id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, created INTEGER, scenario TEXT, turns TEXT, report TEXT);
+      CREATE TABLE IF NOT EXISTS tokens(hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL, expires INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS rl(k TEXT NOT NULL, t INTEGER NOT NULL);
+      CREATE INDEX IF NOT EXISTS rl_k ON rl(k, t); CREATE INDEX IF NOT EXISTS mem_u ON memory(user_id);
+      CREATE TABLE IF NOT EXISTS push(endpoint TEXT PRIMARY KEY, user_id INTEGER NOT NULL, hour INTEGER, tz INTEGER, last_sent TEXT);
+      CREATE TABLE IF NOT EXISTS dict(w TEXT PRIMARY KEY, json TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS errs(id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, said TEXT, better TEXT, why TEXT, created INTEGER);');
+    return $d;
+}
+function q(string $sql, array $p = []): PDOStatement { $s = db()->prepare($sql); $s->execute($p); return $s; }
+function rl(string $k, int $max, int $win): void {
+    $now = time();
+    if (random_int(1, 50) === 1) q('DELETE FROM rl WHERE t < ?', [$now - 86400]);
+    if ((int)q('SELECT COUNT(*) FROM rl WHERE k = ? AND t > ?', [$k, $now - $win])->fetchColumn() >= $max)
+        out(['error' => 'rate', 'msg' => 'Liiga palju katseid. Proovi mõne aja pärast uuesti.'], 429);
+    q('INSERT INTO rl(k, t) VALUES(?, ?)', [$k, $now]);
+}
+function ip(): string { return (string)($_SERVER['REMOTE_ADDR'] ?? '0'); }
+function need(): int { global $uid; if (!$uid) out(['error' => 'auth'], 401); return $uid; }
+function userRow(int $id): ?array { $u = q('SELECT id, name, email, is_admin, created, last_seen FROM users WHERE id = ?', [$id])->fetch(PDO::FETCH_ASSOC); return $u ?: null; }
+function pub(array $u): array { return ['id' => (int)$u['id'], 'name' => $u['name'], 'email' => $u['email'], 'admin' => (bool)$u['is_admin']]; }
+function signIn(int $id): void { session_regenerate_id(true); $_SESSION['uid'] = $id; q('UPDATE users SET last_seen = ? WHERE id = ?', [time(), $id]); }
+function parseJson(string $t): ?array { if (preg_match('/\{.*\}/s', $t, $m)) { $p = json_decode($m[0], true); if (is_array($p)) return $p; } return null; }
+// Poolik või vigane JSON: päästa terved tekstiväljad, et kasutaja ei näeks kunagi toorest JSON-i.
+function salvage(string $t): ?array {
+    if (!preg_match_all('/"(reply|reply_et|correction|tip_et)"\s*:\s*"((?:[^"\\\\]|\\\\.)*)"/su', $t, $m, PREG_SET_ORDER)) return null;
+    $p = []; foreach ($m as $x) { $v = json_decode('"' . $x[2] . '"'); $p[$x[1]] = is_string($v) ? $v : stripcslashes($x[2]); }
+    return isset($p['reply']) && trim($p['reply']) !== '' ? $p + ['reply_et' => '', 'correction' => '', 'tip_et' => '', 'suggestions' => []] : null;
+}
+function ai(string $sys, array $msgs, int $max, bool $think = false): ?string {
+    global $CFG;
+    $ch = curl_init($CFG['api_url'] ?? 'https://api.anthropic.com/v1/messages');
+    curl_setopt_array($ch, [
+        CURLOPT_POST => true,
+        CURLOPT_HTTPHEADER => ['content-type: application/json', 'x-api-key: ' . ($CFG['anthropic_key'] ?? ''), 'anthropic-version: 2023-06-01'],
+        // mõtlemine välja: muidu kulub max_tokens mõtlemisele ja vastus lõigatakse poolikuks
+        CURLOPT_POSTFIELDS => json_encode(['model' => $CFG['model'] ?? MODEL, 'max_tokens' => $max + 300, 'system' => $sys, 'messages' => $msgs] + ($think ? [] : ['thinking' => ['type' => 'disabled']]), JSON_UNESCAPED_UNICODE),
+        CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 45,
+    ]);
+    $res = curl_exec($ch); $code = curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
+    if ($code === 400 && !$think) return ai($sys, $msgs, $max + 2500, true); // mudel ei luba mõtlemist keelata → proovi suurema varuga
+    $j = json_decode((string)$res, true);
+    $txt = ''; foreach ((array)($j['content'] ?? []) as $blk) if (is_array($blk) && isset($blk['text'])) $txt .= (string)$blk['text']; // mudel võib enne teksti anda mõtlemisploki
+    return ($code === 200 && $txt !== '') ? $txt : null;
+}
+function turns(array $hist, int $n): array {
+    $msgs = [];
+    foreach (array_slice($hist, -$n) as $m) {
+        $role = ($m['role'] ?? '') === 'assistant' ? 'assistant' : 'user';
+        $txt = mb_substr(trim((string)($m['text'] ?? '')), 0, 600);
+        if ($txt === '') continue;
+        if ($msgs && end($msgs)['role'] === $role) { $msgs[count($msgs) - 1]['content'] .= "\n" . $txt; continue; }
+        $msgs[] = ['role' => $role, 'content' => $txt];
+    }
+    return $msgs;
+}
+function saveErr(int $id, string $said, string $better, string $why): void {
+    $said = mb_substr(trim($said), 0, 300); $better = mb_substr(trim($better), 0, 300);
+    if (!$id || $said === '' || $better === '' || mb_strtolower($said) === mb_strtolower($better)) return;
+    if (q("SELECT 1 FROM errs WHERE user_id = ? AND lower(rtrim(better, ' .!?')) = ?", [$id, mb_strtolower(rtrim($better, ' .!?'))])->fetchColumn()) return;
+    q('INSERT INTO errs(user_id, said, better, why, created) VALUES(?,?,?,?,?)', [$id, $said, $better, mb_substr(trim($why), 0, 300), time()]);
+}
+function strs(mixed $arr, int $n, int $len): array {
+    $o = [];
+    foreach (array_slice(is_array($arr) ? $arr : [], 0, $n) as $x) { if (is_string($x) && trim($x) !== '') $o[] = mb_substr(trim($x), 0, $len); }
+    return $o;
+}
+
+$isPost = ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST';
+if ($isPost && !hash_equals($csrf, (string)($_SERVER['HTTP_X_CSRF'] ?? ''))) out(['error' => 'csrf'], 403);
+$hasKey = !empty($CFG['anthropic_key']);
+
+switch ($a) {
+
+case 'health':
+    out(['ok' => true, 'php' => PHP_VERSION, 'ai' => $hasKey]);
+
+case 'me':
+    $u = $uid ? userRow($uid) : null;
+    if ($u && random_int(1, 10) === 1) q('UPDATE users SET last_seen = ? WHERE id = ?', [time(), $uid]);
+    out(['user' => $u ? pub($u) : null, 'csrf' => $csrf, 'ai' => $hasKey && ($uid || !empty($CFG['ai_guests'])), 'en' => is_file("$PRIV/tts-en/.done")]);
+
+case 'register': {
+    if (!$isPost) out(['error' => 'POST'], 405);
+    rl('reg:' . ip(), 6, 3600);
+    $b = body();
+    $name = trim(strip_tags((string)($b['name'] ?? '')));
+    $email = mb_strtolower(trim((string)($b['email'] ?? '')));
+    $pw = (string)($b['password'] ?? '');
+    if ($name === '' || mb_strlen($name) > 60) out(['error' => 'bad', 'msg' => 'Sisesta nimi.'], 400);
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 190) out(['error' => 'bad', 'msg' => 'E-posti aadress ei ole korrektne.'], 400);
+    if (strlen($pw) < 8 || strlen($pw) > 200) out(['error' => 'bad', 'msg' => 'Parool peab olema vähemalt 8 märki.'], 400);
+    if (q('SELECT 1 FROM users WHERE email = ?', [$email])->fetchColumn()) out(['error' => 'exists', 'msg' => 'Selle e-postiga konto on juba olemas. Logi sisse.'], 409);
+    $first = $email === mb_strtolower((string)($CFG['owner_email'] ?? 'erkolondon@gmail.com')); // omaniku konto: admin + vana edenemine
+    $algo = defined('PASSWORD_ARGON2ID') ? PASSWORD_ARGON2ID : PASSWORD_DEFAULT;
+    q('INSERT INTO users(name, email, pass, is_admin, created, last_seen) VALUES(?,?,?,?,?,?)', [$name, $email, password_hash($pw, $algo), $first ? 1 : 0, time(), time()]);
+    $id = (int)db()->lastInsertId();
+    if ($first && is_file("$PRIV/state.json")) { // v1–v3 edenemise migratsioon esimesele kontole
+        $raw = (string)file_get_contents("$PRIV/state.json"); $j = json_decode($raw, true);
+        if (is_array($j)) q('INSERT OR REPLACE INTO state(user_id, json, updated_at) VALUES(?,?,?)', [$id, $raw, (int)($j['updatedAt'] ?? 0)]);
+        @rename("$PRIV/state.json", "$PRIV/state.legacy.json");
+    }
+    signIn($id);
+    out(['ok' => true, 'user' => pub(userRow($id))]);
+}
+
+case 'login': {
+    if (!$isPost) out(['error' => 'POST'], 405);
+    $b = body();
+    $email = mb_strtolower(trim((string)($b['email'] ?? '')));
+    rl('login:' . ip() . ':' . $email, 10, 900);
+    $u = q('SELECT id, pass FROM users WHERE email = ?', [$email])->fetch(PDO::FETCH_ASSOC);
+    if (!$u || !password_verify((string)($b['password'] ?? ''), $u['pass'])) out(['error' => 'creds', 'msg' => 'Vale e-post või parool.'], 401);
+    signIn((int)$u['id']);
+    out(['ok' => true, 'user' => pub(userRow((int)$u['id']))]);
+}
+
+case 'magic': {
+    if (!$isPost) out(['error' => 'POST'], 405);
+    rl('magic:' . ip(), 5, 3600);
+    $email = mb_strtolower(trim((string)(body()['email'] ?? '')));
+    $id = (int)q('SELECT id FROM users WHERE email = ?', [$email])->fetchColumn();
+    if ($id) {
+        $tok = bin2hex(random_bytes(32));
+        q('DELETE FROM tokens WHERE expires < ?', [time()]);
+        q('INSERT INTO tokens(hash, user_id, expires) VALUES(?,?,?)', [hash('sha256', $tok), $id, time() + 1200]);
+        $host = preg_replace('/[^a-z0-9.:\-]/i', '', (string)($_SERVER['HTTP_HOST'] ?? 'snb.ee'));
+        $link = ($https ? 'https' : 'http') . "://$host{$base}api.php?a=magic_login&t=$tok";
+        @mail($email, 'LondonSpeak sisselogimislink', "Tere!\n\nLogi LondonSpeaki sisse selle lingiga:\n$link\n\nLink kehtib 20 minutit ja töötab ühe korra.\n", "From: LondonSpeak <noreply@" . explode(':', $host)[0] . ">\r\nContent-Type: text/plain; charset=utf-8");
+    }
+    out(['ok' => true]); // sama vastus, et e-posti olemasolu ei lekiks
+}
+
+case 'magic_login': {
+    $h = hash('sha256', (string)($_GET['t'] ?? ''));
+    $id = (int)q('SELECT user_id FROM tokens WHERE hash = ? AND expires > ?', [$h, time()])->fetchColumn();
+    q('DELETE FROM tokens WHERE hash = ?', [$h]);
+    if ($id) signIn($id);
+    header('Location: ' . $base . ($id ? '' : '?link=expired'));
+    exit;
+}
+
+case 'logout':
+    if (!$isPost) out(['error' => 'POST'], 405);
+    $_SESSION = []; session_destroy();
+    out(['ok' => true]);
+
+case 'delete': {
+    if (!$isPost) out(['error' => 'POST'], 405);
+    $id = need();
+    $pass = (string)q('SELECT pass FROM users WHERE id = ?', [$id])->fetchColumn();
+    if (!password_verify((string)(body()['password'] ?? ''), $pass)) out(['error' => 'creds', 'msg' => 'Vale parool.'], 401);
+    foreach (['state', 'memory', 'convo', 'tokens', 'push', 'errs'] as $t) q("DELETE FROM $t WHERE user_id = ?", [$id]);
+    q('DELETE FROM users WHERE id = ?', [$id]);
+    $_SESSION = []; session_destroy();
+    out(['ok' => true]);
+}
+
+case 'export': {
+    $id = need();
+    header('Content-Type: application/json; charset=utf-8');
+    header('Content-Disposition: attachment; filename="londonspeak-minu-andmed.json"');
+    echo json_encode([
+        'user' => userRow($id),
+        'state' => json_decode((string)q('SELECT json FROM state WHERE user_id = ?', [$id])->fetchColumn() ?: '{}', true),
+        'memory' => q('SELECT fact, created FROM memory WHERE user_id = ?', [$id])->fetchAll(PDO::FETCH_ASSOC),
+        'conversations' => array_map(fn($r) => ['created' => $r['created'], 'scenario' => $r['scenario'], 'turns' => json_decode($r['turns'], true), 'report' => json_decode($r['report'], true)],
+            q('SELECT created, scenario, turns, report FROM convo WHERE user_id = ?', [$id])->fetchAll(PDO::FETCH_ASSOC)),
+    ], JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
+    exit;
+}
+
+case 'state': {
+    $id = need();
+    if ($isPost) {
+        $raw = file_get_contents('php://input', false, null, 0, 5_000_000);
+        $j = json_decode($raw ?: '', true);
+        if (!is_array($j) || !isset($j['updatedAt'])) out(['error' => 'bad state'], 400);
+        $old = q('SELECT json, updated_at FROM state WHERE user_id = ?', [$id])->fetch(PDO::FETCH_ASSOC);
+        if ($old && (int)$old['updated_at'] > (int)$j['updatedAt']) {
+            http_response_code(409); header('Content-Type: application/json'); echo '{"ok":false,"newer":' . $old['json'] . '}'; exit;
+        }
+        q('INSERT OR REPLACE INTO state(user_id, json, updated_at) VALUES(?,?,?)', [$id, $raw, (int)$j['updatedAt']]);
+        out(['ok' => true]);
+    }
+    header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store');
+    echo (string)q('SELECT json FROM state WHERE user_id = ?', [$id])->fetchColumn() ?: '{}';
+    exit;
+}
+
+case 'tts': { // lubatud ka külalisele
+    $t = trim((string)($_GET['t'] ?? ''));
+    $v = (string)($_GET['v'] ?? 'mari');
+    if ($t === '' || mb_strlen($t) > 400) out(['error' => 'bad text'], 400);
+    if ($v === 'en') { // inglise neurohääl (Piper), ette valmis loodud failid
+        $f = "$PRIV/tts-en/" . hash('sha256', $t) . '.wav';
+        if (!is_file($f)) out(['error' => 'not generated'], 404);
+        header('Content-Type: audio/wav'); header('Content-Length: ' . filesize($f));
+        header('Cache-Control: private, max-age=31536000, immutable');
+        readfile($f);
+        exit;
+    }
+    if (!in_array($v, ET_SPEAKERS, true)) $v = 'mari';
+    $speed = max(0.5, min(2.0, (float)($_GET['s'] ?? 1)));
+    $f = "$PRIV/tts/" . hash('sha256', "$v|$speed|$t") . '.wav';
+    if (!is_file($f) || filesize($f) < 1000) {
+        if (!$uid) rl('tts:' . ip(), 400, 86400);
+        $ch = curl_init('https://api.tartunlp.ai/text-to-speech/v2');
+        curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'Accept: audio/wav'],
+            CURLOPT_POSTFIELDS => json_encode(['text' => $t, 'speaker' => $v, 'speed' => $speed], JSON_UNESCAPED_UNICODE), CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 30]);
+        $wav = curl_exec($ch); $code = curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
+        if ($code !== 200 || !is_string($wav) || strlen($wav) < 1000) out(['error' => 'tts failed', 'code' => $code], 502);
+        file_put_contents("$f.tmp", $wav); rename("$f.tmp", $f);
+    }
+    header('Content-Type: audio/wav'); header('Content-Length: ' . filesize($f));
+    header('Cache-Control: private, max-age=31536000, immutable');
+    readfile($f);
+    exit;
+}
+
+case 'memory': {
+    $id = need();
+    if ($isPost) { q('DELETE FROM memory WHERE id = ? AND user_id = ?', [(int)(body()['id'] ?? 0), $id]); out(['ok' => true]); }
+    out(['facts' => q('SELECT id, fact, created FROM memory WHERE user_id = ? ORDER BY id DESC LIMIT 300', [$id])->fetchAll(PDO::FETCH_ASSOC)]);
+}
+
+case 'chat':
+case 'check':
+case 'report': {
+    if (!$isPost) out(['error' => 'POST'], 405);
+    $id = $uid; // 0 = külaline (ilma mäluta, IP-põhine limiit; lubatud ainult kui ai_guests on sees)
+    if (!$hasKey || (!$id && empty($CFG['ai_guests']))) out(['error' => 'no_key'], 503);
+    if ($id) { rl("ai:$id", 30, 60); rl("aid:$id", 600, 86400); } else { rl('aig:' . ip(), 15, 60); rl('aigd:' . ip(), 150, 86400); }
+    rl('ai:all', 6000, 86400);
+    $b = body();
+    $level = preg_replace('/[^A-C0-9]/', '', (string)($b['level'] ?? 'A2')) ?: 'A2';
+    $u = $id ? userRow($id) : null; $first = $u ? explode(' ', trim($u['name']))[0] : 'my friend';
+
+    if ($a === 'check') {
+        $sys = "Sa oled inglise keele õpetaja eestlasele. Võrdle õiget lauset ja seda, mida õppija ütles (kõnetuvastusest). Vasta AINULT JSON-iga: {\"et\":\"1-2 lühikest lauset eesti keeles: mis oli valesti ja kuidas meelde jätta\"}. Kui erinevus on ainult kõnetuvastuse viga, ütle seda.";
+        $txt = ai($sys, [['role' => 'user', 'content' => 'Õige: ' . mb_substr((string)($b['target'] ?? ''), 0, 300) . "\nÕppija ütles: " . mb_substr((string)($b['said'] ?? ''), 0, 300)]], 200);
+        if ($txt === null) out(['error' => 'ai failed'], 502);
+        out(parseJson($txt) ?? ['et' => $txt]);
+    }
+
+    if ($a === 'report') {
+        $msgs = turns((array)($b['history'] ?? []), 40);
+        $conv = implode("\n", array_map(fn($m) => ($m['role'] === 'user' ? 'LEARNER: ' : 'AI: ') . $m['content'], $msgs));
+        $sys = "REPORT. You analyse an English practice conversation of an Estonian learner (target level $level). Reply ONLY with JSON: {\"summary_et\":\"2 short honest, encouraging sentences in Estonian about how it went\",\"cefr\":\"estimated speaking level A1-C1\",\"corrections\":[up to 5 {\"said\":\"learner's wording\",\"better\":\"natural correct English\",\"why_et\":\"short reason in Estonian\"}],\"phrases\":[up to 5 {\"en\":\"useful English phrase or sentence from this conversation the learner should memorise\",\"et\":\"Estonian translation\"}]}";
+        $txt = ai($sys, [['role' => 'user', 'content' => $conv ?: '(empty)']], 900);
+        $p = $txt === null ? null : parseJson($txt);
+        if (!$p) out(['error' => 'ai failed'], 502);
+        if ($id) q('INSERT INTO convo(user_id, created, scenario, turns, report) VALUES(?,?,?,?,?)', [$id, time(), mb_substr((string)($b['scenario'] ?? ''), 0, 200), json_encode($msgs, JSON_UNESCAPED_UNICODE), json_encode($p, JSON_UNESCAPED_UNICODE)]);
+        foreach (array_slice((array)($p['corrections'] ?? []), 0, 5) as $c) { if (is_array($c)) saveErr($id, (string)($c['said'] ?? ''), (string)($c['better'] ?? ''), (string)($c['why_et'] ?? '')); }
+        out($p);
+    }
+
+    $friend = preg_replace('/[^\p{L} \-]/u', '', mb_substr((string)($b['friend'] ?? 'Sam'), 0, 20)) ?: 'Sam';
+    $hh = (array)($b['history'] ?? []); $lastM = $hh ? end($hh) : null;
+    $lastTxt = (is_array($lastM) && ($lastM['role'] ?? '') === 'user') ? mb_substr(trim((string)($lastM['text'] ?? '')), 0, 600) : '';
+    $scenario = mb_substr((string)($b['scenario'] ?? ''), 0, 300);
+    $L = (array)($b['learner'] ?? []);
+    $weak = strs($L['weak'] ?? [], 6, 120);
+    $focus = strs($L['focus'] ?? [], 3, 220);
+    $style = ['teacher' => 'Act like a patient teacher: explain briefly and give tiny exercises.', 'funny' => 'Be playful and joke a lot; keep it light.', 'business' => 'Keep a professional business tone and steer the talk toward work topics.'][(string)($L['style'] ?? '')] ?? '';
+    $recent = [];
+    foreach (array_slice((array)($L['recent'] ?? []), 0, 8) as $r) { if (is_array($r) && isset($r['en'], $r['et'])) $recent[] = mb_substr((string)$r['en'], 0, 120) . ' = ' . mb_substr((string)$r['et'], 0, 120); }
+    $errs = $id ? q('SELECT better FROM errs WHERE user_id = ? ORDER BY id DESC LIMIT 6', [$id])->fetchAll(PDO::FETCH_COLUMN) : [];
+    $facts = array_reverse(q('SELECT fact FROM memory WHERE user_id = ? ORDER BY id DESC LIMIT 40', [$id])->fetchAll(PDO::FETCH_COLUMN));
+    $sys = "You are $friend, an AI English-speaking friend and personal tutor for $first, a native Estonian speaker learning English (CEFR level $level, knows about " . (int)($L['known'] ?? 0) . " words). You are an AI and say so honestly if asked; you are warm, funny, curious about $first's life, and encouraging. You are not a replacement for human friends.\n"
+        . ($scenario !== '' ? "Role-play scenario (stay in it): $scenario\n" : "Free, friendly conversation. Follow up on what you remember about $first.\n")
+        . "WHAT YOU REMEMBER ABOUT $first:\n" . ($facts ? '- ' . implode("\n- ", $facts) : '(nothing yet — get to know them)') . "\n"
+        . "LEARNER MODEL:\nSentences they struggle with: " . ($weak ? implode(' | ', $weak) : 'none recorded') . "\nRecently learned (EN = ET): " . ($recent ? implode(' | ', $recent) : 'none yet') . "\n"
+        . ($style ? "Personality: $style\n" : '')
+        . ($errs ? 'Their earlier mistakes in conversations with you, shown in the corrected form (recycle these structures so they practise them): ' . implode(' | ', $errs) . "\n" : '')
+        . ($focus ? 'Grammar topics to practise now: ' . implode(' | ', $focus) . "\n" : '')
+        . "RULES:\n- Keep each reply SHORT (1-3 sentences, ~30 words max), natural spoken English at level $level or slightly above, and end with a question so $first keeps talking.\n"
+        . "- Naturally reuse vocabulary/structures from the learner model. About every 5th turn, briefly quiz one recently learned phrase (give the Estonian, ask how to say it in English) and react to the answer.\n"
+        . "- If $first writes in Estonian or is stuck, help them say it in English.\n- If their LAST message (quoted below) has a real grammar or word-choice mistake, give the corrected version of THAT message only (ignore punctuation/capitalisation). Never repeat or mention corrections of earlier messages; if the last message is fine, leave correction and tip_et empty.\n"
+        . "- In a role-play, speak in your role from the very first message and set the scene (e.g. as the waiter: greet the guest and offer the menu). Do not introduce yourself as an English friend and do not ask for their name unless the role needs it. Suggestions must fit the scene.\n"
+        . "- reply_et and tip_et must be natural, grammatically correct Estonian; tip_et is one short sentence about the mistake in the LAST message only.\n"
+        . 'LAST MESSAGE TO CHECK: ' . json_encode($lastTxt, JSON_UNESCAPED_UNICODE) . "\n"
+        . "Reply ONLY with JSON: {\"reply\":\"your English reply\",\"reply_et\":\"Estonian translation\",\"correction\":\"corrected version of their last message, or empty string\",\"tip_et\":\"one short tip in Estonian about the mistake, or empty\",\"suggestions\":[\"2-3 short, natural and grammatically correct things $first could say next, in English\"],\"memory_add\":[\"0-2 NEW durable facts $first just stated about themselves (short, English, third person); empty if none\"]}";
+    $msgs = turns((array)($b['history'] ?? []), 16);
+    if (!$msgs || $msgs[0]['role'] !== 'user') array_unshift($msgs, ['role' => 'user', 'content' => '(Start or continue the conversation with a friendly greeting.)']);
+    if (count($msgs) > 1 && $msgs[1]['role'] === 'user') { $msgs[1]['content'] = $msgs[0]['content'] . "\n" . $msgs[1]['content']; array_shift($msgs); }
+    $txt = ai($sys, $msgs, 500);
+    if ($txt === null) out(['error' => 'ai failed'], 502);
+    $p = parseJson($txt) ?? salvage($txt);
+    if ($p === null) { if (preg_match('/^\s*[\{\[]|"reply"/', $txt)) out(['error' => 'ai failed'], 502); $p = ['reply' => trim($txt)]; }
+    $p += ['reply' => '', 'reply_et' => '', 'correction' => '', 'tip_et' => '', 'suggestions' => []];
+    if (!is_string($p['reply']) || trim($p['reply']) === '') out(['error' => 'ai failed'], 502);
+    // parandus peab käima viimase sõnumi kohta: kui see ei sarnane öelduga, on mudel kordanud vana parandust → jäta ära
+    if (!is_string($p['correction'])) $p['correction'] = '';
+    if ($p['correction'] !== '') { similar_text(mb_strtolower($lastTxt), mb_strtolower($p['correction']), $pc); if ($lastTxt === '' || $pc < 40) { $p['correction'] = ''; $p['tip_et'] = ''; } }
+    foreach (($id ? strs($p['memory_add'] ?? [], 2, 200) : []) as $f) {
+        if (!q('SELECT 1 FROM memory WHERE user_id = ? AND fact = ?', [$id, $f])->fetchColumn()) q('INSERT INTO memory(user_id, fact, created) VALUES(?,?,?)', [$id, $f, time()]);
+    }
+    $lastU = end($msgs);
+    if (!empty($p['correction']) && is_string($p['correction']) && $lastU && $lastU['role'] === 'user') saveErr($id, (string)preg_replace('/^\(Start or continue[^)]*\)\s*/', '', $lastU['content']), $p['correction'], (string)($p['tip_et'] ?? ''));
+    unset($p['memory_add']);
+    out($p);
+}
+
+case 'define': {
+    if (!$isPost) out(['error' => 'POST'], 405);
+    $w = mb_strtolower(trim(mb_substr((string)(body()['q'] ?? ''), 0, 60)));
+    if ($w === '') out(['error' => 'bad'], 400);
+    $c = q('SELECT json FROM dict WHERE w = ?', [$w])->fetchColumn();
+    if ($c) { header('Content-Type: application/json; charset=utf-8'); echo $c; exit; }
+    if (!$hasKey || (!$uid && empty($CFG['ai_guests']))) out(['error' => 'no_key'], 503);
+    rl('def:' . ($uid ?: ip()), 60, 3600); rl('ai:all', 6000, 86400);
+    $txt = ai('DICT. You are an English-Estonian learner\'s dictionary. For the given word or phrase (English or Estonian) reply ONLY with JSON: {"en":"English headword","et":"up to 3 Estonian equivalents, comma separated","ipa":"IPA of the English","pos":"part of speech in Estonian","ex_en":"one natural example sentence","ex_et":"its Estonian translation"}', [['role' => 'user', 'content' => $w]], 300);
+    $p = $txt === null ? null : parseJson($txt);
+    if (!$p || empty($p['en']) || empty($p['et'])) out(['error' => 'ai failed'], 502);
+    q('INSERT OR REPLACE INTO dict(w, json) VALUES(?, ?)', [$w, json_encode($p, JSON_UNESCAPED_UNICODE)]);
+    out($p);
+}
+
+case 'push_key':
+    need(); require_once __DIR__ . '/lib_push.php';
+    out(['key' => ls_vapid($PRIV)['pub']]);
+
+case 'push_sub': {
+    if (!$isPost) out(['error' => 'POST'], 405);
+    $id = need(); require_once __DIR__ . '/lib_push.php'; $b = body();
+    $ep = (string)($b['endpoint'] ?? '');
+    if (strlen($ep) > 1000 || !ls_push_ok($ep)) out(['error' => 'bad'], 400);
+    q('INSERT OR REPLACE INTO push(endpoint, user_id, hour, tz, last_sent) VALUES(?,?,?,?,NULL)', [$ep, $id, max(0, min(23, (int)($b['hour'] ?? 18))), max(-720, min(840, (int)($b['tz'] ?? 120)))]);
+    out(['ok' => true]);
+}
+
+case 'push_unsub':
+    if (!$isPost) out(['error' => 'POST'], 405);
+    q('DELETE FROM push WHERE user_id = ?', [need()]);
+    out(['ok' => true]);
+
+case 'pack': {
+    if (!$isPost) out(['error' => 'POST'], 405);
+    $id = need();
+    if (!$hasKey) out(['error' => 'no_key'], 503);
+    rl("pack:$id", 12, 86400); rl('ai:all', 6000, 86400);
+    $b = body(); $topic = mb_substr(trim((string)($b['topic'] ?? '')), 0, 80);
+    if ($topic === '') out(['error' => 'bad'], 400);
+    $level = preg_replace('/[^A-C0-9]/', '', (string)($b['level'] ?? 'B1')) ?: 'B1';
+    $txt = ai("PACK. Create a vocabulary pack for an Estonian learner of English (level $level) for the given profession or topic. Reply ONLY with JSON: {\"items\":[exactly 12 objects {\"en\":\"English term or short practical phrase a practitioner really uses at work\",\"et\":\"accurate Estonian equivalent\"}]}", [['role' => 'user', 'content' => $topic]], 900);
+    $p = $txt === null ? null : parseJson($txt);
+    $items = [];
+    foreach (array_slice((array)($p['items'] ?? []), 0, 12) as $it) { if (is_array($it) && !empty($it['en']) && !empty($it['et'])) $items[] = ['en' => mb_substr((string)$it['en'], 0, 160), 'et' => mb_substr((string)$it['et'], 0, 160)]; }
+    if (!$items) out(['error' => 'ai failed'], 502);
+    out(['items' => $items]);
+}
+
+case 'errs': {
+    $id = need();
+    if ($isPost) { q('DELETE FROM errs WHERE id = ? AND user_id = ?', [(int)(body()['id'] ?? 0), $id]); out(['ok' => true]); }
+    out(['errs' => q('SELECT id, said, better, why, created FROM errs WHERE user_id = ? ORDER BY id DESC LIMIT 100', [$id])->fetchAll(PDO::FETCH_ASSOC)]);
+}
+
+case 'convos': {
+    $id = need(); $one = (int)($_GET['id'] ?? 0);
+    if ($one) {
+        $r = q('SELECT created, scenario, turns, report FROM convo WHERE id = ? AND user_id = ?', [$one, $id])->fetch(PDO::FETCH_ASSOC);
+        if (!$r) out(['error' => 'nf'], 404);
+        out(['created' => (int)$r['created'], 'scenario' => $r['scenario'], 'turns' => json_decode($r['turns'], true), 'report' => json_decode($r['report'], true)]);
+    }
+    $rows = [];
+    foreach (q('SELECT id, created, scenario, report FROM convo WHERE user_id = ? ORDER BY id DESC LIMIT 50', [$id])->fetchAll(PDO::FETCH_ASSOC) as $r) {
+        $rp = json_decode((string)$r['report'], true) ?: [];
+        $rows[] = ['id' => (int)$r['id'], 'created' => (int)$r['created'], 'scenario' => $r['scenario'], 'cefr' => (string)($rp['cefr'] ?? ''), 'summary' => (string)($rp['summary_et'] ?? '')];
+    }
+    out(['convos' => $rows]);
+}
+
+case 'admin_cfg': {
+    $id = need();
+    if (!(userRow($id)['is_admin'] ?? 0)) out(['error' => 'forbidden'], 403);
+    if ($isPost) {
+        $b = body(); $new = $CFG;
+        if (isset($b['key'])) {
+            $k = trim((string)$b['key']);
+            if ($k !== '' && !preg_match('/^sk-ant-[A-Za-z0-9_\-]{20,300}$/', $k)) out(['error' => 'bad', 'msg' => 'See ei näe välja nagu Anthropicu võti (peab algama sk-ant-).'], 400);
+            $new['anthropic_key'] = $k;
+        }
+        if (isset($b['ai_guests'])) $new['ai_guests'] = (bool)$b['ai_guests'];
+        file_put_contents("$PRIV/config.php.tmp", "<?php\nreturn " . var_export($new, true) . ";\n", LOCK_EX);
+        @chmod("$PRIV/config.php.tmp", 0600); rename("$PRIV/config.php.tmp", "$PRIV/config.php");
+        if (function_exists('opcache_invalidate')) @opcache_invalidate("$PRIV/config.php", true);
+        $CFG = $new; $test = null;
+        if (!empty($CFG['anthropic_key'])) $test = ai('Reply with the single word OK.', [['role' => 'user', 'content' => 'ping']], 10) !== null;
+        out(['ok' => true, 'has_key' => !empty($CFG['anthropic_key']), 'test' => $test, 'ai_guests' => !empty($CFG['ai_guests'])]);
+    }
+    out(['has_key' => $hasKey, 'ai_guests' => !empty($CFG['ai_guests'])]);
+}
+
+case 'admin': {
+    $id = need();
+    if (!(userRow($id)['is_admin'] ?? 0)) out(['error' => 'forbidden'], 403);
+    $rows = [];
+    foreach (q('SELECT u.id, u.name, u.email, u.created, u.last_seen, s.json FROM users u LEFT JOIN state s ON s.user_id = u.id ORDER BY u.last_seen DESC')->fetchAll(PDO::FETCH_ASSOC) as $r) {
+        $s = json_decode((string)$r['json'], true) ?: [];
+        $rows[] = ['id' => (int)$r['id'], 'name' => $r['name'], 'email' => $r['email'], 'created' => (int)$r['created'], 'last_seen' => (int)$r['last_seen'],
+            'level' => $s['level'] ?? '-', 'cards' => count((array)($s['cards'] ?? [])), 'days' => count((array)($s['days'] ?? [])), 'xp' => array_sum(array_map(fn($d) => (int)($d['xp'] ?? 0), (array)($s['days'] ?? [])))];
+    }
+    out(['users' => $rows, 'convos' => (int)q('SELECT COUNT(*) FROM convo')->fetchColumn(), 'facts' => (int)q('SELECT COUNT(*) FROM memory')->fetchColumn()]);
+}
+
+default:
+    out(['error' => 'unknown action'], 404);
+}

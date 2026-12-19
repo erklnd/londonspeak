@@ -1,0 +1,143 @@
+# LondonSpeak v2 e2e: python3 tests/e2e.py   (käivitab php -S, Chromium mobiil + arvuti)
+import sys, subprocess, time, os, json
+from playwright.sync_api import sync_playwright
+ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+mock=subprocess.Popen(['php','-S','127.0.0.1:8799','-t','/home/claude/mock'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+srv=subprocess.Popen(['php','-S','127.0.0.1:8765','-t',ROOT],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL);time.sleep(1);base='http://127.0.0.1:8765/'
+STUB="""Object.defineProperty(window,'speechSynthesis',{configurable:true,value:{speak(u){setTimeout(()=>u.onend&&u.onend(),20)},cancel(){},getVoices(){return[{name:'Test Voice',lang:'en-US'}]},onvoiceschanged:null}});
+window.SpeechSynthesisUtterance=function(t){this.text=t};HTMLMediaElement.prototype.play=function(){setTimeout(()=>this.onended&&this.onended(),20);return Promise.resolve()};
+window.confirm=()=>true;"""
+import secrets
+TPW=secrets.token_urlsafe(12)
+errs=[];ok=0;SH='/home/claude/shots';os.makedirs(SH,exist_ok=True)
+def chk(c,m):
+    global ok
+    if not c: raise AssertionError(m)
+    ok+=1
+def answer(pg,name,seen):
+    """Lahendab ühe harjutuse õigesti. Tagastab False kui tund lõppes."""
+    pg.wait_for_selector('#ses #nx, #ses #ck, #ses #nm, #ses #fin',timeout=8000)
+    if pg.is_visible('#fin'): return False
+    kind=pg.inner_text('.kind') if pg.locator('.kind').count() else ''
+    it=pg.evaluate("(()=>{const s=Q[qi];return ITEM[s.id]})()")
+    if kind and kind not in seen: seen.add(kind);pg.screenshot(path=f'{SH}/{name}-ex-{len(seen)}.png')
+    if pg.is_visible('#nm'): pg.click('#nm');return True
+    if pg.is_visible('#nx') and not pg.is_visible('#ck'): pg.click('#nx');return True
+    if pg.locator('#gp').count():
+        pg.evaluate('''en=>{const ws=en.replace(/[.,!?]/g,'').split(/\\s+/);const b=[...document.querySelectorAll('.choice')].find(x=>ws.includes(x.textContent));b.click()}''',it['en'])
+    elif pg.locator('.choice').count():
+        pg.locator('.choice',has_text=it['et']).first.click()
+    elif pg.locator('#bank').count():
+        pg.evaluate('''en=>{for(const w of en.replace(/[.,!?]/g,'').split(/\\s+/).filter(Boolean)){const b=[...document.querySelectorAll('#bank .wt:not(.used)')].find(x=>x.textContent===w);b.click()}}''',it['en'])
+    elif pg.locator('#ta').count():
+        pg.fill('#ta',it['en'])
+    pg.click('#ck');pg.wait_for_selector('.sheet');chk(pg.locator('.sheet.ok').count()==1,f'õige vastus aktsepteeritud: {kind} {it["en"]}')
+    pg.click('#cont');return True
+with sync_playwright() as p:
+    for name,vp,mob in [('mobiil',{'width':390,'height':844},True),('arvuti',{'width':1280,'height':900},False)]:
+        b=p.chromium.launch();ctx=b.new_context(viewport=vp,is_mobile=mob,has_touch=mob);pg=ctx.new_page();pg.add_init_script(STUB)
+        pg.on('pageerror',lambda e:errs.append(str(e)));pg.on('console',lambda m:m.type=='error' and 'Failed to load resource' not in m.text and errs.append(m.text))
+        # puhas algus serveris
+        open('/home/londonspeak-private/config.php','w').write("<?php return ['anthropic_key'=>'test-local','api_url'=>'http://127.0.0.1:8799/','owner_email'=>'test@example.test','ai_guests'=>false];\n");subprocess.run('rm -rf /home/londonspeak-private/ls.sqlite* /home/londonspeak-private/sessions/*',shell=True)
+        pg.goto(base);pg.wait_for_selector('#guest');pg.screenshot(path=f'{SH}/{name}-auth.png')
+        pg.click('#guest');pg.wait_for_selector('.ob h1');chk('Tere, sõber' in pg.content(),'külaline');chk(pg.evaluate('AI_ON')==False,'AI külalisele vaikimisi väljas');r=pg.evaluate("apiPost('chat',{history:[]}).then(r=>r.status)");chk(r==503,'külalise AI keelatud');pg.evaluate("S.onb=true;S.days[ymd()]={xp:7,rev:0,nw:0,ok:0,sec:0,talk:0};save();render()");pg.wait_for_selector('[data-act=mkacc]');pg.screenshot(path=f'{SH}/{name}-guest.png')
+        pg.evaluate("localStorage.clear()");pg.reload();pg.wait_for_selector('#af')
+        pg.fill('#ae','test@example.test');pg.fill('#ap','x');pg.click('#asub');pg.wait_for_function("document.querySelector('#amsg').textContent.length>3");chk('Vale' in pg.inner_text('#amsg'),'vale login')
+        pg.click('[data-am=register]');pg.fill('#an','Testi Kasutaja');pg.fill('#ae','test@example.test');pg.fill('#ap',TPW);pg.click('#asub')
+        pg.wait_for_selector('.ob h1');chk('Tere, Testi' in pg.content(),'nimi tervituses');pg.screenshot(path=f'{SH}/{name}-onb.png')
+        pg.click('#n');pg.click('#n');pg.click('#t')  # tasemetest
+        for i in range(12):
+            pg.wait_for_selector('.choice');pg.locator('.choice').first.click();time.sleep(.45)
+        pg.wait_for_selector('#n');pg.screenshot(path=f'{SH}/{name}-plan.png');pg.click('#n')
+        seen=set();n=0
+        while answer(pg,name,seen): n+=1;chk(n<120,'tund ei lõppe')
+        pg.screenshot(path=f'{SH}/{name}-finish.png');chk(pg.locator('#fin5').count()==1 and 'test' in pg.inner_text('#fin'),'tunni lõpus pakutakse testi');pg.click('#fin5')
+        st=pg.evaluate("S");chk(len(st['cards'])>=3,'kaardid salvestatud');chk(st['onb'],'onboarding tehtud')
+        time.sleep(2.2);srvst=pg.evaluate("fetch('api.php?a=state').then(r=>r.json())");chk(isinstance(srvst['cards'],dict) and len(srvst['cards'])>=3,'server sync objektina')
+        for t in ['home','path','talk','prog','me']:
+            pg.click(f'[data-t={t}]');time.sleep(.3);pg.screenshot(path=f'{SH}/{name}-{t}.png',full_page=True)
+        pg.click('[data-t=path]');pg.locator('.node.cur .nb').click();pg.wait_for_selector('#ust');pg.wait_for_timeout(450);pg.screenshot(path=f'{SH}/{name}-unit.png');pg.click('#ust');pg.wait_for_selector('.en .tw');pg.locator('.en .tw').first.click();pg.wait_for_selector('#pop');pg.screenshot(path=f'{SH}/{name}-pop.png');pg.click('#sx')
+        pg.click('#gram');pg.wait_for_selector('.stage .card');pg.click('#sx')
+        pg.click('[data-act=stories]');pg.locator('[data-st]').first.click();pg.wait_for_selector('.story .tw');pg.click('#stp');pg.locator('.story .tw').nth(3).click();pg.wait_for_selector('#pop');chk('—' not in pg.inner_text('#pop'),'loo sõna tõlgitud');pg.screenshot(path=f'{SH}/{name}-story.png');pg.mouse.click(5,300)
+        for i in range(3): pg.locator(f'[data-q="{i}"]').first.click()
+        pg.click('#stf');chk(pg.evaluate("!!S.cards['st:s1']"),'lugu läbitud')
+        miss=pg.evaluate("(()=>{const m=new Set();Object.values(ITEM).forEach(it=>(it.en.match(/[A-Za-z][A-Za-z']*/g)||[]).forEach(w=>{if(!gloss(w))m.add(w)}));return [...m]})()");chk(len(miss)==0,'kõik sõnad sõnastikus: '+' '.join(miss[:20]))
+        chk(pg.evaluate("C.units.length")==120 and pg.evaluate("C.units.map(u=>u.level).join('')===[...C.units].sort((a,b)=>LEVELS.indexOf(a.level)-LEVELS.indexOf(b.level)).map(u=>u.level).join('')"),'120 teemat õiges järjekorras')
+        chk(pg.evaluate("STORIES.length")==18,'18 lugu');smiss=pg.evaluate("(()=>{const m=new Set();STORIES.forEach(s=>s.paras.forEach(p=>(p.match(/[A-Za-z][A-Za-z']*/g)||[]).forEach(w=>{if(!gloss(w))m.add(w)})));return [...m]})()");chk(len(smiss)==0,'lugude sõnad sõnastikus: '+' '.join(smiss[:20]))
+        if os.path.isfile('dict/index.json'):
+            chk(pg.evaluate("bdInit().then(()=>BD.idx.n)")>1500,'suur sõnastik laetud')
+            chk(pg.evaluate("bdLook('universe')") is not None and pg.evaluate("bdLook('zzzqq')") is None,'suure sõnastiku otsing')
+            chk(pg.evaluate("bdSearch('unive').then(r=>r.some(x=>x[0]==='universe'))") and pg.evaluate("bdSearch('kuninga').then(r=>r.some(x=>x[0].includes('queen')))"),'suure sõnastiku eesliiteotsing mõlemas suunas')
+            pg.evaluate("showDict('univers')");pg.wait_for_selector('#dbig .lrow');pg.evaluate("closeOv()")
+        r=pg.evaluate("""(async()=>{const I=[];class F{constructor(){I.push(this)}start(){}stop(){setTimeout(()=>this.onend(),10)}abort(){this.onend&&this.onend()}}
+          const ev=(...t)=>({results:t.map(x=>[{transcript:x}])});let stopped=0;const sa=stopAudio;stopAudio=()=>{stopped++;sa()};
+          const b=bargeIn('I like green apples very much',F);await new Promise(r=>setTimeout(r,450));const f=I[0];
+          f.onresult(ev('i like green'));const echo=stopped;f.onresult(ev('i like green','wait what do you mean'));const cut=stopped;
+          const txt=await b.done();const b2=bargeIn('Hello there',F);await new Promise(r=>setTimeout(r,450));const t2=await b2.done();stopAudio=sa;return [echo,cut,txt,t2,I.length]})()""")
+        chk(r[0]==0 and r[1]==1 and r[2]=='wait what do you mean' and r[3]=='','vahelesegamine: kaja ei katkesta, kasutaja kõne katkestab: '+str(r))
+        r=pg.evaluate("""(async()=>{const s0=AU.src;EN_READY=false;sayEn('Where is the bus stop?');const a=AU.src===s0;EN_READY=true;sayEn('Hello');const b=decodeURIComponent(AU.src);EN_READY=false;stopAudio();return [a,b]})()""")
+        chk(r[0] and r[1].endswith('a=tts&v=en&t=hello'),'inglise hääl: enne valmimist ainult seadme hääl, pärast kõik serverist: '+str(r))
+        chk(pg.evaluate("Object.keys(GOALS).length")==120,'õpieesmärgid 120 tunnile')
+        pg.evaluate("render()");pg.click('[data-t=path]');chk(pg.locator('[data-x5^=exam]').count()==5,'tasemeeksami nupp igal tasemel')
+        pg.locator('[data-x5="exam:A1"]').click();pg.wait_for_selector('#e5go');pg.wait_for_timeout(450);pg.screenshot(path=f'{SH}/{name}-examintro.png')
+        n0=pg.evaluate("Object.keys(S.cards).length");pg.click('#e5go');pg.wait_for_selector('#ctrl')
+        chk(pg.evaluate("Q.length")==20 and pg.evaluate("Q.every(q=>q.again===1)") and pg.evaluate("ss.mode")=='exam','eksam: 20 küsimust, kordusteta')
+        pg.evaluate("S.cards['zz:9']={due:0};closeSes()");chk(pg.evaluate("Object.keys(S.cards).length")==n0 and pg.evaluate("X5.snap===null"),'eksam ei muuda õpitud kaarte')
+        pg.evaluate("startTest(C.units[0].id)");pg.wait_for_selector('#ctrl');chk(pg.evaluate("Q.length")==10 and pg.evaluate("ss.mode")=='test','tunni test: 10 küsimust')
+        pg.evaluate("ss.log=Q.map((q,i)=>({id:q.id,ok:i<9}));ss.onDone&&(closeSes(),ss.onDone())");pg.wait_for_selector('#r5a')
+        chk(pg.evaluate("S.tests[C.units[0].id].s")==90 and pg.locator('.res5').count()==1,'testi tulemus 90% salvestatud');pg.wait_for_timeout(450);pg.screenshot(path=f'{SH}/{name}-testres.png');pg.click('#r5x')
+        pg.evaluate("S.exams={A1:{s:92,d:'2026-12-19'}};showCert('A1')");pg.wait_for_selector('.cert');chk('92%' in pg.inner_text('.cert'),'tunnistus');pg.wait_for_timeout(450);pg.screenshot(path=f'{SH}/{name}-cert.png')
+        pg.evaluate("closeOv();showCourse()");pg.wait_for_selector('#ovb .plan');pg.wait_for_timeout(450);pg.screenshot(path=f'{SH}/{name}-course.png');pg.evaluate("closeOv();render()")
+        pg.click('[data-t=path]');chk(pg.locator('.play.ok5').count()==1,'sooritatud eksam õpirajal');pg.click('[data-t=prog]');chk(pg.locator('.xb5.on').count()==1,'tunnistuse plaat arengu vaates')
+        pg.click('[data-t=home]');chk(pg.locator('[data-x5=course]').count()>=1,'õppekava link avalehel')
+        h=pg.evaluate("enHtml(String.fromCharCode(34)+'Don'+String.fromCharCode(39)+'t worry,'+String.fromCharCode(34)+' he said & left '+String.fromCharCode(39)+'now'+String.fromCharCode(39)+'.')");chk('data-w="Don&#39;t"' in h and 'data-w="now"' in h and '>quot<' not in h and '>amp<' not in h,'jutumärgid ja ülakomad tekstis ei lähe katki: '+h[:120])
+        chk(pg.evaluate("score('He is a sales manager.',['she is a sales manager'],true).sc")>=0.97 and pg.evaluate("score('I like tea.',['i like coffee'],true).sc")<0.85,'he/she loetakse võrdseks, vale vastus jääb valeks')
+        chk(pg.evaluate("dedupQ([{t:'build',id:'a1-01:0'},{t:'build',id:'a1-01:0'},{t:'gap',id:'a1-01:1'}]).map(x=>x.id+x.t).join()")=='a1-01:0build,a1-01:1gap,a1-01:0build','sama harjutus ei tule kaks korda järjest')
+        pg.evaluate("startTest(C.units[0].id)");pg.wait_for_selector('#ctrl');pg.evaluate("qi=1;confirmClose()");pg.wait_for_selector('#cf5');pg.click('#cf5n');chk(pg.locator('#cf5').count()==0 and pg.evaluate("!$('#ses').classList.contains('hide')"),'sulgemise kinnitus: jätka');pg.evaluate("confirmClose()");pg.click('#cf5y');chk(pg.evaluate("$('#ses').classList.contains('hide')"),'sulgemise kinnitus: lõpeta')
+        chk(pg.evaluate("score('I do not like coffee in the morning.',['I do like coffee in the morning'],true).sc")<0.85,'puuduv eitus teeb vastuse valeks')
+        chk(pg.evaluate("score('Hi, my name is Jack.',['Hello, my name is Jack'],true).sc")>=0.85 and pg.evaluate("score('It is on the table.',['it is on table'],true).sc")>=0.85,'hello/hi ja artiklid ei tee õiget vastust valeks')
+        chk(pg.evaluate("typeof leagueCard()")=='string' and pg.evaluate("leagueCard()")=='','väljamõeldud liiga eemaldatud')
+        pg.evaluate("startGame(4)");pg.wait_for_selector('#gw')
+        for i in range(3):
+            pg.evaluate("(()=>{const w=document.querySelector('#gw').dataset.w;[...document.querySelectorAll('#ses .choice')].find(b=>b.textContent===G[w]).click()})()");time.sleep(.35)
+        pg.wait_for_selector('#gfin',timeout=8000);chk(pg.evaluate("S.gbest")>=2,'sõnasprint');pg.screenshot(path=f'{SH}/{name}-game.png');pg.click('#gfin')
+        pg.click('[data-act=dict]');pg.fill('#dq','coffee');pg.wait_for_selector('#dres [data-add]');pg.locator('#dres [data-add]').first.click();chk(pg.evaluate("S.myw.some(w=>w.en==='coffee')"),'sõnastikust lisatud')
+        pg.fill('#dq','');pg.fill('#pk','mehaanikainsener');pg.click('#pkb');pg.wait_for_selector('#pka');pg.click('#pka');chk(pg.evaluate("S.myw.some(w=>w.en==='torque wrench')"),'erialasõnad lisatud')
+        pg.fill('#dq','serendipity');pg.click('#dai');pg.wait_for_function("document.querySelector('#dres').textContent.includes('õnnelik juhus')");pg.screenshot(path=f'{SH}/{name}-dict.png');pg.click('#sx')
+        k=pg.evaluate("fetch('api.php?a=push_key').then(r=>r.json())");chk(len(k['key'])==87,'vapid võti')
+        r=pg.evaluate("apiPost('push_sub',{endpoint:'https://fcm.googleapis.com/fcm/send/test',hour:18,tz:120}).then(r=>r.json())");chk(r.get('ok'),'push sub')
+        r=pg.evaluate("apiPost('push_sub',{endpoint:'https://evil.example/x',hour:18,tz:120}).then(r=>r.status)");chk(r==400,'push host kontroll')
+        pg.click('[data-t=talk]');pg.click('[data-seg=dlg]');pg.locator('[data-dlg]').first.click();pg.wait_for_selector('#skip',timeout=8000);pg.click('#skip');pg.wait_for_selector('.bubble.you');pg.click('#sx')
+        pg.click('[data-t=talk]');pg.click('[data-seg=snd]');pg.locator('[data-snd]').first.click();pg.wait_for_selector('.pairs');pg.click('#nx');pg.click('#sx')
+        pg.click('[data-t=talk]');pg.click('[data-seg=ai]');pg.click('#fr');pg.wait_for_selector('.bubble.them .tw',timeout=8000)
+        for m in ['I has a dog','He is big','I like him']:
+            n=pg.locator('.bubble.them').count();pg.fill('#ctx',m);chk(pg.get_attribute('#micc','data-snd')=='true','saatmisnupp ilmub, kui tekst on kirjutatud');pg.click('#micc');pg.wait_for_function(f"document.querySelectorAll('.bubble.them .tw').length>0 && document.querySelectorAll('.bubble.them').length>{n} && !document.querySelector('.bubble.them .mut:only-child')",timeout=8000)
+        chk(pg.locator('.fix').count()>=1,'parandus nähtav');time.sleep(1);pg.screenshot(path=f'{SH}/{name}-chat.png')
+        pg.click('#sx');pg.wait_for_selector('#fin',timeout=8000);pg.screenshot(path=f'{SH}/{name}-report.png');pg.click('#fin')
+        chk(pg.evaluate("S.myw.some(w=>w.en==='I have a dog.')"),'fraas lisatud kordamisse')
+        mem=pg.evaluate("fetch('api.php?a=memory').then(r=>r.json())");chk(len(mem['facts'])==1,'mälu salvestatud')
+        pg.click('[data-t=talk]');pg.click('[data-seg=ai]');pg.click('#fr');pg.wait_for_selector('.bubble.you');chk(pg.locator('.bubble').count()>=6,'vestlus jätkub');pg.click('#sx')
+        pg.click('[data-t=prog]');pg.click('[data-act=errs]');pg.wait_for_selector('#eq');pg.screenshot(path=f'{SH}/{name}-errs.png');pg.click('#eq');pg.fill('#eta','I have a dog.');pg.click('#eck');pg.wait_for_function("document.querySelector('#efb').textContent.includes('Õige!')");pg.click('#eck');pg.wait_for_selector('#eqf');pg.click('#eqf');pg.wait_for_selector('[data-eid]');pg.click('#sx')
+        pg.click('[data-act=history]');pg.wait_for_selector('[data-cv]');pg.click('[data-cv]');pg.wait_for_selector('#ovb .bubble.you');pg.screenshot(path=f'{SH}/{name}-history.png');pg.click('#sx');pg.wait_for_selector('[data-cv]');pg.click('#sx')
+        pg.click('[data-t=home]');pg.click('[data-act=hf]');pg.wait_for_selector('.hf');pg.click('#sx')
+        pg.click('[data-t=me]');pg.select_option('#goal','130');pg.click('#sv');chk(pg.evaluate("S.goal")==130,'seaded')
+        pg.click('[data-act=voices]');pg.wait_for_selector('[data-vs="albert"]');pg.click('[data-vp="albert"]');pg.click('[data-vs="albert"]');chk(pg.evaluate("S.set.etV")=='albert','eesti hääl valitud')
+        pg.click('[data-vt=en]');pg.wait_for_selector('[data-vs="Test Voice"]');pg.click('[data-vp="Test Voice"]');pg.click('[data-vs="Test Voice"]');chk(pg.evaluate("S.set.enV")=='Test Voice','inglise hääl valitud')
+        pg.click('[data-vt=fr]');pg.click('[data-vs="Test Voice"]');chk(pg.evaluate("S.set.frV")=='Test Voice','sõbra hääl valitud');pg.screenshot(path=f'{SH}/{name}-voices.png');pg.click('#sx')
+        pg.select_option('#frs','teacher');chk(pg.evaluate("S.set.frStyle")=='teacher' and pg.evaluate("learnerCtx().style")=='teacher','iseloom')
+        pg.select_option('#thm','light');pg.click('#sv');chk(pg.evaluate("document.documentElement.dataset.theme")=='light','hele teema')
+        for t in ['home','path','prog']:
+            pg.click(f'[data-t={t}]');time.sleep(.3);pg.screenshot(path=f'{SH}/{name}-light-{t}.png')
+        pg.click('[data-t=me]');pg.click('#mem');pg.wait_for_selector('[data-mid]');pg.click('[data-mid]');pg.wait_for_selector('#ovb .card.flat');pg.click('#sx')
+        pg.click('#adm');pg.wait_for_selector('#ovb .kpis');chk('test@example.test' in pg.inner_text('#ovb'),'admin')
+        pg.fill('#akey','vale');pg.click('#asave');pg.wait_for_function("document.querySelector('#amsg2').textContent.includes('sk-ant-')")
+        pg.fill('#akey','sk-ant-'+'t'*30);pg.click('#asave');pg.wait_for_function("document.querySelector('#amsg2').textContent.includes('töötab')");pg.screenshot(path=f'{SH}/{name}-admin.png')
+        cfg=open('/home/londonspeak-private/config.php').read();chk('sk-ant-tttt' in cfg and 'owner_email' in cfg and 'api_url' in cfg,'config salvestatud');chk('sk-ant-tt' not in pg.content() and pg.input_value('#akey')=='','võtit ei näidata');pg.click('#sx')
+        pg.reload();pg.wait_for_selector('.top');chk(pg.evaluate("S.onb && S.goal===130"),'püsib pärast reload')
+        time.sleep(2);pg.click('[data-t=me]');pg.click('#lo');pg.wait_for_selector('#af');chk(pg.evaluate("fetch('api.php?a=state').then(r=>r.status)")==401,'välja logitud')
+        pg.fill('#ae','test@example.test');pg.fill('#ap',TPW);pg.click('#asub');pg.wait_for_selector('.top');chk(pg.evaluate("S.goal===130 && Object.keys(S.cards).length>=3 && S.myw.length>=1"),'edenemine pärast sisselogimist')
+        r=pg.evaluate("fetch('api.php?a=state',{method:'POST',body:'{}'}).then(r=>r.status)");chk(r==403,'CSRF kaitse')
+        b.close()
+srv.terminate();mock.terminate()
+print('OK checks:',ok,'| errors:',errs or 'none')
+sys.exit(1 if errs else 0)
