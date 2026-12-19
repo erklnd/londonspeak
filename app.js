@@ -16,8 +16,9 @@ let LS='londonspeak.v1',USER=null,CSRF='',AI_ON=false;const uname=()=>USER?USER.
 const apiPost=(a,b)=>fetch('api.php?a='+a,{method:'POST',headers:{'Content-Type':'application/json','X-CSRF':CSRF},body:JSON.stringify(b)});
 const DEF={v:2,updatedAt:0,onb:false,level:'A1',startIdx:0,goal:80,cards:{},days:{},badges:{},
   sk:{speak:[0,0],build:[0,0],pick:[0,0],type:[0,0],pron:[0,0]},mist:{},myw:[],frz:{n:0,used:{}},
-  set:{etV:'mari',enV:'',enLang:'en-US',rate:0.95,etSpeed:1,autoplay:true,newPerDay:10,hfPause:1,sfx:true,noMic:false,theme:'auto',friend:'Sam',remind:-1,frV:'',frStyle:''}};
+  set:{etV:'mari',enV:'',enLang:'en-US',rate:0.95,etSpeed:1,autoplay:true,newPerDay:10,hfPause:1,sfx:true,noMic:false,theme:'auto',friend:'Mia',remind:-1,frV:'',frStyle:'teacher'}};
 function hydrate(o){const cl=x=>JSON.parse(JSON.stringify(x)),s=Object.assign(cl(DEF),o||{});s.set=Object.assign(cl(DEF.set),(o&&o.set)||{});
+  if(!s.set.friend||/^sam$/i.test(s.set.friend.trim()))s.set.friend='Mia';
   s.sk=Object.assign(cl(DEF.sk),(o&&o.sk)||{});
   for(const k of ['cards','days','badges','mist'])if(!s[k]||Array.isArray(s[k]))s[k]=Object.assign({},s[k]||{});
   if(!Array.isArray(s.myw))s.myw=[];if(o&&!('onb' in o)&&Object.keys(s.days).length)s.onb=true;return s}
@@ -51,7 +52,7 @@ function fsrs(c,g,now=Date.now()){
 let C={units:[],dialogs:[],sounds:[]},ITEM={};
 const LEVELS=['A1','A2','B1','B2','C1'],LVN={A1:'Algaja',A2:'Põhitase',B1:'Iseseisev',B2:'Edasijõudnu',C1:'Vilunud'};const sIdx=()=>Math.max(0,C.units.findIndex(u=>u.level===S.level));
 const UICON=['👋','🕐','☀️','☕','🗺️','🛍️','🏠','🌦️','⏪','⏩','✈️','🏨','📞','📅','💬','🩺','💼','👥','✉️','⚖️','✅','🔀','⚠️','🤝','⚡','📈','🎤','🧩','🎩','🕊️'];
-let G={};async function loadContent(){const [c,g]=await Promise.all([fetch('content.json?v=27').then(r=>r.json()),fetch('glossary.json?v=27').then(r=>r.json()).catch(()=>({}))]);C=c;G=g;for(const f of ['content2','content3'])try{const c2=await fetch(f+'.json?v=27').then(r=>r.json());C.units=C.units.concat(c2.units)}catch(e){}C.units.sort((x,y)=>x.id<y.id?-1:1);
+let G={};async function loadContent(){const [c,g]=await Promise.all([fetch('content.json?v=30').then(r=>r.json()),fetch('glossary.json?v=30').then(r=>r.json()).catch(()=>({}))]);C=c;G=g;for(const f of ['content2','content3'])try{const c2=await fetch(f+'.json?v=30').then(r=>r.json());C.units=C.units.concat(c2.units)}catch(e){}C.units.sort((x,y)=>x.id<y.id?-1:1);
   C.units.forEach((u,ui)=>{u.idx=ui;u.items.forEach((it,i)=>{ITEM[u.id+':'+i]={id:u.id+':'+i,et:it[0],en:it[1],unit:u,ui}})})}
 const MYU={id:'my',level:'A2',title:'Minu sõnad',tip:'',idx:0,items:[]};
 function regMy(){(S.myw||[]).forEach((w,i)=>{ITEM['my:'+i]={id:'my:'+i,et:w.et,en:w.en,unit:MYU,ui:0}})}
@@ -187,7 +188,7 @@ function installCard(){if(standalone||localStorage.getItem('ls.noinst'))return '
 function weekBars(){const out=[];for(let i=6;i>=0;i--){const d=new Date(Date.now()-i*DAY);out.push({x:S.days[ymd(d)]?.xp||0,t:i===0})}
   const L=['P','E','T','K','N','R','L'];const mx=Math.max(S.goal,...out.map(o=>o.x));
   return `<div class="bars">${out.map((o,i)=>{const d=new Date(Date.now()-(6-i)*DAY);return `<div><i class="${o.x>=S.goal?'on':''}" style="height:${Math.max(3,o.x/mx*100)}%"></i><span style="${o.t?'color:var(--acc)':''}">${L[d.getDay()]}</span></div>`}).join('')}</div>`}
-const AIN=()=>esc(S.set.friend||'Sam'),AIT=()=>AIN()+' (AI-sõber)',nEt=(n,a,b)=>n+' '+(n===1?a:b),utest=u=>((S.tests||{})[u.id]||{}).s>=80;
+const AIN=()=>esc(S.set.friend||'Mia'),AIT=()=>AIN()+' · õpetaja',nEt=(n,a,b)=>n+' '+(n===1?a:b),utest=u=>((S.tests||{})[u.id]||{}).s>=80;
 function vHome(){const t=today(),due=dueIds().length,p=Math.min(100,Math.round(t.xp/S.goal*100)),h=new Date().getHours(),greet=h<5?'Head ööd':h<11?'Tere hommikust':h<17?'Tere päevast':'Tere õhtust';
   const cu=curUnit(),nq=newQuota(),newDone=t.nw>=nq,mis=Object.keys(S.mist).filter(id=>ITEM[id]).length,sn=streak();
   const rv=Math.min(due,30),nn=newDone?0:nextNewIds(nq-t.nw).length,rest=rv+nn,done=p>=100||!rest,nx=nn||(rest?0:nextNewIds(6).length);
@@ -205,19 +206,18 @@ function vHome(){const t=today(),due=dueIds().length,p=Math.min(100,Math.round(t
    ${row('p2',newDone,2,'Uued laused täna '+Math.min(t.nw,nq)+'/'+nq,cu?'Tund: '+esc(cu.title)+' '+unitIds(cu).filter(id=>S.cards[id]).length+'/'+cu.items.length:'Kõik tunnid on õpitud',cu)}
    ${row('p3',t.talk>0,3,'Rääkimine',t.talk>0?'Täna tehtud':'Vestlus AI-ga, dialoog või hääldus',1)}</div>
   ${installCard()}${homeExtras()}${practiceGrid()}`}
-function vPath(){let h=header()+'<div class="row"><div class="grow"><h1>Õpirada</h1><div class="mut" style="margin-top:6px">'+C.units.length+' tundi · '+C.units.length*10+' lauset · A1 → C1</div></div><div style="text-align:right"><button class="play" id="gram">📖 Grammatika</button><br><button class="play" data-act="dict">🔎 Sõnastik</button><br><button class="play" data-act="stories">📚 Lood</button></div></div>';on('#gram',()=>showGrammar());const fr=frontier(),cu=curUnit();
+function vPath(){let h=header()+'<div class="row"><div class="grow"><h1>Õpirada</h1><div class="mut" style="margin-top:6px">'+C.units.length+' tundi · '+C.units.length*10+' lauset · A1 → C1</div></div><div style="text-align:right"><button class="play" id="gram">📖 Grammatika</button><br><button class="play" data-act="dict">🔎 Sõnastik</button><br><button class="play" data-act="stories">📚 Lood</button></div></div>';on('#gram',()=>showGrammar());const cu=curUnit();
   for(const L of LEVELS){const us=C.units.filter(u=>u.level===L);const lp=us.reduce((a,u)=>a+unitProgress(u),0)/us.length;
     h+=`<div class="lvhead"><span class="b">${L}</span><div class="grow"><b>${LVN[L]}</b><div class="bar" style="margin-top:7px"><i style="width:${lp*100}%"></i></div></div><span class="sm mut">${Math.round(lp*100)}%</span></div><div class="path">`;
-    us.forEach((u,k)=>{const i=u.idx,p=unitProgress(u),ok=p>=1&&utest(u),lock=i>fr&&p===0,isCur=cu&&u.id===cu.id,off=Math.round(Math.sin(k*1.05)*70);
-      h+=`<div class="node ${isCur?'cur':ok?'done':p>=1?'lrn5':''} ${lock?'lock':''}" style="transform:translateX(${off}px)">${isCur?`<div class="cta">${p>0?'Jätka':'Alusta'}</div>`:''}
-       <button class="nb" data-u="${u.id}" data-lock="${lock?1:0}">${lock?'🔒':u.ic}</button><div class="st">${ok?'★ läbitud':p>=1?'<span class="nt5">õpitud · test tegemata</span>':p>0?Math.round(p*100)+'%':''}</div><div class="nt">${esc(u.title)}</div></div>`});h+='</div>'}
-  on('[data-u]',el=>{if(el.dataset.lock==='1'){sfx.bad();toast('🔒 Lõpeta enne eelmised tunnid');return}startUnit(el.dataset.u)});
+    us.forEach((u,k)=>{const i=u.idx,p=unitProgress(u),ok=p>=1&&utest(u),lock=false,isCur=cu&&u.id===cu.id,off=Math.round(Math.sin(k*1.05)*70);
+      h+=`<div class="node ${isCur?'cur':ok?'done':p>=1?'lrn5':''}"><button class="nb" data-u="${u.id}"><span class="num30">${ok?'✓':String(k+1).padStart(2,'0')}</span><span class="grow"><b>${esc(u.title)}</b><small>${ok?'★ läbitud · '+tst()[u.id].s+'%':p>=1?'Õpitud · test tegemata':p>0?'Jätka · '+Math.round(p*100)+'%':isCur?'Alusta siit':'Ava tund'}</small></span><span aria-hidden="true">›</span></button></div>`});h+='</div>'}
+  on('[data-u]',el=>startUnit(el.dataset.u));
   return h+'<div class="sm mut" style="text-align:center;margin-top:24px">★ läbitud = tund on õpitud ja tunni test tehtud vähemalt 80%</div>'}
 let talkSeg='ai';
-function vTalk(){on('[data-seg]',el=>{talkSeg=el.dataset.seg;render()});on('[data-dlg]',el=>startDialog(el.dataset.dlg));on('[data-scn]',el=>startFriend(el.dataset.scn));on('#fr',()=>startFriend());on('[data-snd]',el=>startSound(el.dataset.snd));
+function vTalk(){on('[data-seg]',el=>{talkSeg=el.dataset.seg;render()});on('[data-dlg]',el=>startDialog(el.dataset.dlg));on('[data-scn]',el=>startFriend(el.dataset.scn));on('#fr',()=>startFriend());on('#chooseVoice',()=>{vTab='fr';showVoices()});on('[data-snd]',el=>startSound(el.dataset.snd));
   const SC=window.SCL=[['☕','Small talk at a business conference','Tutvumine konverentsil'],['💼','Job interview for a manager position','Tööintervjuu'],['☀️','Selling solar panels to a hotel owner','Päikesepaneelide müük'],['🤝','Negotiating a price with a supplier','Hinnaläbirääkimine'],['🏨','Checking into a hotel in London','Hotell Londonis'],['🍽️','Ordering at a restaurant','Restoranis'],['📈','Explaining my company to an investor','Investorikohtumine'],['🗣️','Free conversation about my day','Räägi oma päevast'],['🎓','You are my teacher: explain my recent mistakes simply, with short Estonian help, and give me three short exercises one at a time','Õpetaja: selgita mu vigu'],['⚙️','Technical discussion between two engineers about a design problem, drawings and deadlines','Tehniline arutelu inseneriga'],['🎭','Friendly debate: you politely disagree with my opinion on a topic I choose','Väitlus'],['📖','Tell me a very short story at my level, then ask me questions about it one by one','Jutuvestmine']];
   const how=t=>`<div class="mut" style="margin-bottom:14px">${t}</div>`;let body='';
-  if(talkSeg==='ai')body=how(AIN()+' vestleb sinuga inglise keeles, parandab vigu ja teeb lõpus kokkuvõtte.')+`<div class="card hero"><div style="position:relative;z-index:1"><h3>${AIT()}</h3><div class="mut sm" style="margin:6px 0 14px">Vaba vestlus: räägi, millest soovid. ${AIN()} mäletab varasemaid vestlusi.</div><button class="btn" id="fr">Alusta vestlust</button></div></div><div class="sec-t"><h3>Olukorrad</h3><span class="sm mut">vestlus kindlas rollis</span></div>`+
+  if(talkSeg==='ai')body=`<div class="card hero voicehero"><div class="cap">AI-vestlus</div><h2>${AIN()}</h2><p class="mut">Alusta eesti või inglise keeles. ${AIN()} kuulab, parandab vigu ja teeb lõpus kokkuvõtte.</p><button class="btn" id="fr">${practiceIcon30('snd')} Alusta vestlust</button><div class="xs mut">Häälvestlus kasutab mikrofoni. Võid ka kirjutada.</div><button class="play" id="chooseVoice">Kuula ja vali õpetaja hääl</button></div><div class="sec-t"><h3>Olukorrad</h3><span class="sm mut">vestlus kindlas rollis</span></div>`+
     SC.map(([e,en,et])=>`<button class="lrow" data-scn="${esc(en)}"><div class="ico">${e}</div><div class="grow"><b>${et}</b></div><span class="mut">›</span></button>`).join('');
   else if(talkSeg==='snd')body=how('Häälikud, millega eestlased kõige sagedamini eksivad: kuula, ütle järele ja äpp hindab.')+
     C.sounds.map(s=>`<button class="lrow" data-snd="${s.id}"><div class="ico">${S.cards['snd:'+s.id]?'✓':'👄'}</div><div class="grow"><b>${esc(s.title)}</b><div class="sm mut">${s.pairs.length} sõnapaari · ${nEt(s.sentences.length,'lause','lauset')}</div></div><span class="mut">›</span></button>`).join('');
@@ -255,7 +255,7 @@ function vMe(){const sel=(id,opts,cur)=>`<select id="${id}">${opts.map(([v,l])=>
    <label class="f">Teema</label>${sel('thm',[['auto','Automaatne (seadme järgi)'],['dark','Tume'],['light','Hele']],S.set.theme)}
    <label class="f swl"><span>Heliefektid ja värin</span>${tg('sfx',S.set.sfx)}</label></div>
   ${voicesCard()}
-  <div class="card"><h3>AI-sõber</h3>
+  <div class="card"><h3>AI-õpetaja</h3>
    <label class="f">Nimi</label><input id="frn" maxlength="20" value="${AIN()}">
    <label class="f">Iseloom</label>${sel('frs',STYLES,S.set.frStyle||'')}</div>
   ${pushCard()}
@@ -292,7 +292,7 @@ function result(ok,it,grade,extra=''){ // feedback sheet + FSRS
     if(!ok){S.mist[it.id]=(S.mist[it.id]||0)+1}else if(S.mist[it.id]){if(--S.mist[it.id]<=0)delete S.mist[it.id]}
     ss.log.push({id:it.id,ok});
     if(!ok&&!s.again)Q.splice(Math.min(Q.length,qi+4),0,{t:s.t==='pick'?'build':s.t,id:it.id,again:1})}
-  addXP(ok?(ss.combo>=5?4:3):0);
+  if(ss.mode!=='exam')addXP(ok?(ss.combo>=5?4:3):0);
   const praise=rnd(['Suurepärane!','Täpselt!','Väga hea!','Super!','Perfektne!','Jätka samas vaimus!']);
   const sh=document.createElement('div');sh.className='sheet '+(ok?'ok':'bad');
   sh.innerHTML=`<div class="in"><h3>${ok?'✓ '+(grade===2?'Peaaegu õige':praise):'✕ Õige vastus:'}</h3>${it?`<div class="ansl">${enHtml(it.en)} <button class="play" id="sp" style="margin:0 0 0 6px;padding:5px 10px">🔊</button></div>`:''}${extra}<button class="btn ${ok?'ok':'bad'}" id="cont">Edasi</button></div>`;

@@ -61,3 +61,11 @@
 - Klaviatuur: `--kt` (vaate ülaserv), et vestluse sisu ei jääks klaviatuuri avamisel peitu. iPhone'is kontrollimata.
 - e2e 316 kontrolli. Live v29, varukoopia …-v28, andmebaasi koopia ls.sqlite.bak-20261219.
 - TEGEMATA (omaniku nõue nr 1): päris häälvestlus ilma brauseri kõnetuvastuseta – vt ASTRA-PROMPT.md.
+
+## 20.12.2026 · v30 · Mia
+- Enne avaldamist veebikausta koopia väljaspool veebijuurt ~/londonspeak-varukoopia-20261220-v29. Privaatandmeid ja andmebaasi ei muudetud. Veebifailid avaldatud cPanelis. Avalike JS-, CSS-, HTML- ja paigaldusfailide sisu üle kontrollitud.
+- Õpetaja Mia. Vestluse naishääled Heart, Bella, Emma. Eesti selgitused kasutavad Mari, Liivika, Külli või Vesta häält. Vana vestlus jääb eraldi võtme alla. Kasutaja saab valida Eesti või English. Suuline eesti keel ei lähe ingliskeelse grammatikaveana kirja. Tuvastuse ebakindluse korral palub õpetaja korrata. Kliendipoolne häälevalik ja lausehaaval esitus.
+- Kõik 120 tundi on avatavad, kiire tasemevalik, viie eksami tulemused, vigade ülevaade, järgmine tase ja tunnistused. Lisatud lausepõhised tõlkevariandid 35 lausele, etteütluse kontroll endiselt eraldi.
+- Testid ajutises kataloogis. python3 tests/e2e.py andis arenduse käigus 316 korras kontrolli, veateateid 0 (Chromium, mobiil ja arvuti, test-AI, PHP 8.4). python3 tests/course.py kontrollis 120 tunni avamist, viis 20 küsimusega eksamit, tunnistusi ning simuleeritud PCM-sisendit. Vajadusel CHROMIUM keskkonnamuutuja. Päris saidil proovitud demo, tund, A1 eksami avamine ja Mia häälevalik. Kolm erinevat WAV-i kinnitatud.
+- VPS-i paigaldus on omaniku teha. Enne seda on kasutusel brauseri et-EE/en-US tuvastus. vps-stt.txt varundab teenuse koodi, lisab Flaskile /stt, saadab diagnostika vpslog.php-le ja aktiveerib serverituvastuse pärast kontrolli. nginx ja teised projektid jäävad muutmata. Enne sudo käivitust kontrollida SHA-256. Paigaldus ei ole päris VPS-il katsetatud.
+- Kohalik krüpteeritud PHP → Flask → whisper.cpp (AVX väljas) inglise proov 1,20 s. Eesti base-q5_1 tuvastuses esines olulisi sõnavigu. Kontrollida omaniku kõnega ja vajadusel asendada eesti mudel. Päris AI vastused, katkestamine, iOS Safari, rakendusesisene veebivaade ja Android ootavad seadmetesti. iOS/Android on veebiversioonid.

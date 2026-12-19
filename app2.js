@@ -38,8 +38,8 @@ function startDialog(did){const d=C.dialogs.find(x=>x.id===did);let i=0,log='',o
 /* ============ AI chat ============ */
 function startChat(scenario){let hist=[],busy=false,log='';const t0=Date.now();$('#ses').classList.remove('hide');document.body.style.overflow='hidden';
   const exit=()=>{today().sec=(today().sec||0)+Math.round((Date.now()-t0)/1000);save();stopAudio();stopListen();$('#ses').classList.add('hide');$('#ses').innerHTML='';document.body.style.overflow='';render();checkBadges()};
-  const draw=(sugg,typing)=>{$('#ses').innerHTML=`<div class="hd"><button class="x" id="sx">✕</button><div class="grow"><b>🤖 Sam</b> <span class="mut sm">${esc(scenario)}</span></div></div>
-   <div class="stage" id="cst" style="justify-content:flex-start">${log}${typing?'<div class="bubble them"><span class="mut">Sam kirjutab…</span></div>':''}</div>
+  const draw=(sugg,typing)=>{$('#ses').innerHTML=`<div class="hd"><button class="x" id="sx">✕</button><div class="grow"><b>Mia</b> <span class="mut sm">${esc(scenario)}</span></div></div>
+   <div class="stage" id="cst" style="justify-content:flex-start">${log}${typing?'<div class="bubble them"><span class="mut">Mia kirjutab…</span></div>':''}</div>
    <div class="ctrl">${sugg&&sugg.length?`<div class="chips">${sugg.map(s=>`<button class="chip" data-s="${esc(s)}">${esc(s)}</button>`).join('')}</div>`:''}
    <div class="heard" id="hdc" style="min-height:0"></div><div class="row"><input id="ctx" placeholder="Kirjuta või räägi…" autocomplete="off" enterkeyhint="send"><button class="mic" id="micc" style="width:56px;height:56px;margin:0;flex:none">${MIC}</button></div></div>`;
    $('#sx').onclick=exit;const st=$('#cst');st.scrollTop=st.scrollHeight;

@@ -32,7 +32,8 @@ function startTest(uid){const u=C.units.find(x=>x.id===uid);
     testResult('Tunni test · '+u.title,sc,()=>startTest(uid),sc>=PASS?null:()=>startUnit(uid,true))}})}
 function testResult(title,sc,again,fix,cert){const ok=sc>=PASS;
   overlay(ok?'Läbitud':'Seekord jäi alla',`<div class="res5"><div class="ring" style="--p:${sc};--c:var(${ok?'--ok':'--bad'});margin:0 auto"><i>${sc}%<small>vaja ${PASS}%</small></i></div><h2 style="margin:16px 0 6px">${esc(title)}</h2>
-   <p class="mut">${ok?'Tulemus on salvestatud sinu arengusse.':'Vead lisati kordamisse. Korda tundi ja proovi uuesti.'}</p></div>
+   <p class="mut">${ok?'Tulemus on salvestatud sinu arengusse.':'Vaata eksimused üle ja proovi uuesti.'}</p></div>
+   ${[...new Set(ss.log.filter(x=>!x.ok).map(x=>x.id))].map(id=>ITEM[id]?`<div class="card flat"><div class="mut sm">${esc(ITEM[id].et)}</div><b>${esc(ITEM[id].en)}</b></div>`:'').join('')}
    ${cert?'<button class="btn" id="r5c">Vaata tunnistust</button>':''}${fix?'<button class="btn" id="r5f">Korda tundi</button>':''}<button class="btn sec" id="r5a" style="margin-top:10px">Tee uuesti</button><button class="btn ghost" id="r5x" style="margin-top:6px">Valmis</button>`);
   $('#r5a').onclick=again;$('#r5x').onclick=()=>{closeOv();render()};if(fix)$('#r5f').onclick=fix;if(cert)$('#r5c').onclick=cert;if(ok)sfx.win()}
 function examIntro(L){const e=exm()[L],n=C.units.filter(u=>u.level===L).length;
@@ -46,7 +47,10 @@ function examIntro(L){const e=exm()[L],n=C.units.filter(u=>u.level===L).length;
   $('#e5go').onclick=()=>startExam(L);const c=$('#e5c');if(c)c.onclick=()=>showCert(L)}
 function startExam(L){let ids=[];C.units.filter(u=>u.level===L).forEach(u=>{ids=ids.concat(shuffle(unitIds(u)).slice(0,2))});ids=shuffle(ids).slice(0,20);
   const d=today();X5.snap={cards:new Set(Object.keys(S.cards)),mist:JSON.stringify(S.mist),sk:JSON.stringify(S.sk),day:[d.rev,d.ok,d.nw]};
-  openSes('Tasemeeksam '+L,testQ(ids),{mode:'exam',perfectable:false,onDone:()=>{const sc=firstScore(),e=exm(),old=e[L]?e[L].s:0;if(sc>old)e[L]={s:sc,d:ymd()};if(sc>=PASS&&old<PASS)addXP(100);save();
+  openSes('Tasemeeksam '+L,testQ(ids),{mode:'exam',perfectable:false,onDone:()=>{const sc=firstScore(),e=exm(),old=e[L]?e[L].s:0;if(!e[L]||sc>=old)e[L]={s:sc,d:ymd()};e[L].last=sc;e[L].attempt=ymd();
+    const next=LEVELS[LEVELS.indexOf(L)+1];
+    if(sc>=PASS&&next&&LEVELS.indexOf(S.level)<=LEVELS.indexOf(L)){S.level=next;S.startIdx=C.units.findIndex(u=>u.level===next)}
+    if(sc>=PASS&&old<PASS)addXP(100);save();
     testResult('Tasemeeksam '+L+' · '+LVN[L],sc,()=>startExam(L),null,sc>=PASS?()=>showCert(L):null)}})}
 /* eksam ei tohi õpitud kaarte ega vigade loendit muuta: taasta seis, kui eksamisessioon sulgub */
 const closeSes0=closeSes;closeSes=function(){if(X5.snap){for(const id of Object.keys(S.cards))if(!X5.snap.cards.has(id))delete S.cards[id];try{S.mist=JSON.parse(X5.snap.mist);S.sk=JSON.parse(X5.snap.sk);const d=today();[d.rev,d.ok,d.nw]=X5.snap.day}catch(e){}X5.snap=null;save()}closeSes0()};const clrU5=()=>{X5.uid=null};
@@ -79,18 +83,20 @@ function showCourse(){const row=L=>{const us=C.units.filter(u=>u.level===L),done
 const I5=d=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const IC5={gram:I5('<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5"/><path d="M9 8h6"/>'),dict:I5('<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>'),story:I5('<path d="M12 6c-2-1.5-5-2-8-1.5v13c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5v-13c-3-.5-6 0-8 1.5z"/><path d="M12 6v13"/>'),exam:I5('<path d="m2.5 9 9.5-4.5L21.5 9 12 13.5z"/><path d="M6.5 11.5V16c1.5 1.5 3.5 2 5.5 2s4-.5 5.5-2v-4.5"/><path d="M21.5 9v5"/>')};
 const vPath0=vPath;vPath=function(){const p=vPath0().replace('📖 Grammatika',IC5.gram+'Grammatika').replace('🔎 Sõnastik',IC5.dict+'Sõnastik').replace('📚 Lood',IC5.story+'Lood').split('<div class="path">');
-  return p.map((s,i)=>{if(!i)return s;const L=LEVELS[i-1],e=exm()[L],ok=e&&e.s>=PASS;
-    return `<div class="lv5"><div class="grow sm mut">${CEFR[L]}</div><button class="play${ok?' ok5':''}" data-x5="exam:${L}">${IC5.exam}${ok?'Tasemeeksam · '+e.s+'%':'Tasemeeksam'}</button></div><div class="path">`+s}).join('')};
+  const jumps='<div class="jumps30">'+LEVELS.map(L=>`<button data-jump="${L}">${L}</button>`).join('')+'</div>';
+  on('[data-jump]',el=>document.getElementById('lev'+el.dataset.jump)?.scrollIntoView({block:'start'}));
+  return p.map((s,i)=>{if(!i)return s.replace('<div class="lvhead">',jumps+'<div class="lvhead">');const L=LEVELS[i-1],e=exm()[L],ok=e&&e.s>=PASS;
+    return `<div class="lv5" id="lev${L}"><b>${L}</b><div class="grow sm mut">${CEFR[L]}</div><button class="play${ok?' ok5':''}" data-x5="exam:${L}">${IC5.exam}${e?'Tasemeeksam · '+e.s+'%':'Tasemeeksam'}</button></div><div class="path">`+s}).join('')};
 const knowCard5=knowCard;knowCard=function(){const all=C.units.length,ps=C.units.filter(u=>(tst()[u.id]||{}).s>=PASS).length;
   return `<div class="sec-t"><h3>Testid ja tunnistused</h3><span class="sm mut">läbimiseks ${PASS}%</span></div><div class="card">
    <div class="row" style="justify-content:space-between;margin-bottom:8px"><b>Tunni testid</b><span class="sm mut">${ps} / ${all} läbitud</span></div><div class="bar"><i style="width:${ps/all*100}%"></i></div>
    <div class="ex5" style="margin-top:16px">${LEVELS.map(L=>{const e=exm()[L],ok=e&&e.s>=PASS;return `<button class="xb5${ok?' on':''}" data-x5="${ok?'cert':'exam'}:${L}"><b>${L} eksam</b><span>${e?e.s+'%'+(ok?' · tunnistus':''):'tegemata'} ›</span></button>`}).join('')}</div></div>`+knowCard5()};
 document.addEventListener('click',e=>{const el=e.target.closest('[data-x5]');if(!el)return;const [a,v]=el.dataset.x5.split(':');sfx.tap();
   if(a==='exam')examIntro(v);else if(a==='cert')showCert(v);else if(a==='course')showCourse()});
-fetch('goals.json?v=27').then(r=>r.json()).then(j=>{GOALS=j}).catch(()=>{});
+fetch('goals.json?v=30').then(r=>r.json()).then(j=>{GOALS=j}).catch(()=>{});
 
 /* vanast veast jäänud toore JSON-iga vestlusmullid: puhasta salvestatud vestlus enne avamist */
-const startFriend5=window.startFriend;window.startFriend=function(sc){try{const k=LS+'.chat',h=JSON.parse(localStorage.getItem(k)||'[]');if(Array.isArray(h)){const c=h.filter(m=>!/^\s*\{?\s*(&quot;|")reply/.test(String(m&&m.text||'')));if(c.length!==h.length)localStorage.setItem(k,JSON.stringify(c))}}catch(e){}return startFriend5(sc)};
+const startFriend5=window.startFriend;window.startFriend=function(sc){try{const k=LS+'.teacher30',h=JSON.parse(localStorage.getItem(k)||'[]');if(Array.isArray(h)){const c=h.filter(m=>!/^\s*\{?\s*(&quot;|")reply/.test(String(m&&m.text||'')));if(c.length!==h.length)localStorage.setItem(k,JSON.stringify(c))}}catch(e){}return startFriend5(sc)};
 
 /* sama harjutus ei tule kaks korda järjest; testis ja eksamis on päises küsimuse number */
 function dedupQ(q){q.forEach(x=>{const it=ITEM[x.id];if(it&&!/\s/.test(it.en.trim())&&(x.t==='build'||x.t==='gap'))x.t='type'});const ty=x=>x.t==='speak'&&!canSpeak()?(x.alt||'build'):x.t;for(let i=1;i<q.length;i++)if(q[i].id===q[i-1].id&&ty(q[i])===ty(q[i-1])){if(i+1<q.length){const x=q[i];q[i]=q[i+1];q[i+1]=x}else{q.splice(i,1);i--}}return q}
@@ -111,7 +117,7 @@ confirmClose=function(){if(!(qi>0&&qi<Q.length))return closeSes();if($('#cf5'))r
   document.body.appendChild(d);$('#cf5n').onclick=()=>d.remove();$('#cf5y').onclick=()=>{d.remove();closeSes()};d.onclick=e=>{if(e.target===d)d.remove()}};
 /* seaded salvestuvad kohe muutmisel (salvestusnuppu pole) */
 const SET5={lvl:v=>S.level=v,goal:v=>S.goal=+v,npd:v=>S.set.newPerDay=+v,ets:v=>S.set.etSpeed=+v,rate:v=>S.set.rate=+v,enl:v=>S.set.enLang=v,hfp:v=>S.set.hfPause=+v,thm:v=>{S.set.theme=v;applyTheme()},frs:v=>S.set.frStyle=v,
-  frn:(v,el)=>{el.value=S.set.friend=(v.trim().replace(/[^\p{L} -]/gu,'')||'Sam').slice(0,20)},sfx:(v,el)=>S.set.sfx=el.checked,nom:(v,el)=>S.set.noMic=el.checked};
+  frn:(v,el)=>{if(/^sam$/i.test(v.trim()))v='Mia';el.value=S.set.friend=(v.trim().replace(/[^\p{L} -]/gu,'')||'Mia').slice(0,20)},sfx:(v,el)=>S.set.sfx=el.checked,nom:(v,el)=>S.set.noMic=el.checked};
 document.addEventListener('change',e=>{const el=e.target;if(!el||tab!=='me'||!el.closest||!el.closest('#app'))return;if(el.id==='rh')return pushSet(+el.value);const f=SET5[el.id];if(!f)return;f(el.value,el);save();toast('✓ Salvestatud',1400)});
 
 /* uue lause tutvustus: üks selge tegevus korraga – kuula, ütle järele, alles siis „Edasi“ */
@@ -147,7 +153,7 @@ const can7=x=>norm(x).map(w=>EQ7[w]||w).join(' ');
 const score8=score;score=function(t,alts,f){let r=score8(t,alts,f);if(r.sc>=0.999||!alts||!alts.length)return r;const ct=can7(t),ca=alts.map(can7);if(ct===norm(t).join(' ')&&ca.every((c,i)=>c===norm(alts[i]).join(' ')))return r;
   const r2=score8(ct,ca,f);if(r2.sc>r.sc){const k=Math.max(0,ca.indexOf(r2.said)),orig=norm(alts[k]);let n=0;r=Object.assign({},r2,{said:alts[k],ops:r2.ops.map(o=>o.t==='miss'?o:{t:o.t,w:orig[n++]||o.w})})}return r};
 /* kirjutamisharjutused: üks vale täht = „Peaaegu – kirjaviga“, mitte viga; näitame, kus täht valesti läks */
-function typed7(it,sKey,pre){const ta=$('#ta'),ck=$('#ck');if(!ta||!ck)return;ck.onclick=()=>{ta.blur();const v=ta.value,r=score(it.en,[v],true),r0=score(it.en,[v],false),ok=r.sc>=0.85,typo=ok&&r0.sc<r.sc-1e-9&&r0.ops.some(o=>o.t!=='ok');
+function typed7(it,sKey,pre){const ta=$('#ta'),ck=$('#ck');if(!ta||!ck)return;ck.onclick=()=>{ta.blur();const v=ta.value,expected=sKey==='type'?translation30(it.en,v):it.en,r=score(expected,[v],true),r0=score(expected,[v],false),ok=r.sc>=0.85,typo=ok&&r0.sc<r.sc-1e-9&&r0.ops.some(o=>o.t!=='ok');
   sk(sKey,ok?1:0);result(ok,it,ok&&!typo&&r.sc>=0.97?3:ok?2:1,pre+`<div class="sm" style="margin-bottom:12px">Sinu vastus: ${opsHtml(typo?r0.ops:r.ops)}</div>`+(typo?'<div class="xs mut" style="margin:-6px 0 12px">Punasega märgitud sõnas on kirjaviga. Õige kirjapilt on üleval.</div>':''));
   if(typo){const h=$('#ses .sheet h3');if(h)h.textContent='Peaaegu – kirjaviga'}}}
 const exType7=exType;exType=function(s,it){exType7(s,it);typed7(it,'type','')};
@@ -156,7 +162,7 @@ const exDict7=exDict;exDict=function(s,it){exDict7(s,it);typed7(it,'pick',`<div 
 let nf7=0;const doMic7=doMic;doMic=async function(t){const r=await doMic7(t);const h=$('#hd');if(r)nf7=0;else if(h&&/Ei kuulnud/.test(h.textContent)&&++nf7>=2&&!$('#nm7')){
   h.insertAdjacentHTML('afterend','<button class="btn ghost" id="nm7" style="margin:6px 0 10px">Mikrofon ei kuule – jätka ilma mikrofonita</button>');$('#nm7').onclick=()=>{nf7=0;sesNoMic=true;toast('Jätkame selles tunnis ilma mikrofonita');step()}}return r};
 /* iPhone’i klaviatuur: hoiame sisestusvälja ja nupu klaviatuuri kohal */
-if(window.visualViewport){const vv=visualViewport,de=document.documentElement,f=()=>{const kb=Math.max(0,Math.round(innerHeight-vv.height-vv.offsetTop)),on=kb>80;de.style.setProperty('--kb',(on?kb:0)+'px');de.style.setProperty('--kt',(on?Math.max(0,Math.round(vv.offsetTop)):0)+'px');de.classList.toggle('kb',on);
+if(window.visualViewport){const vv=visualViewport,de=document.documentElement,f=()=>{const kb=Math.max(0,Math.round(innerHeight-vv.height-vv.offsetTop)),on=kb>80;de.style.setProperty('--kb',(on?kb:0)+'px');de.style.setProperty('--kt',(on?Math.max(0,Math.round(vv.offsetTop)):0)+'px');de.style.setProperty('--chat-height',vv.height+'px');de.classList.toggle('kb',on);if(on&&$('#cst')){requestAnimationFrame(()=>{const c=$('#cst');if(c)c.scrollTop=c.scrollHeight});return}
   if(on){const a=document.activeElement;if(a&&/INPUT|TEXTAREA/.test(a.tagName))setTimeout(()=>{try{a.scrollIntoView({block:'center'})}catch(e){}},60)}};vv.addEventListener('resize',f);vv.addEventListener('scroll',f)}
 /* kaks seadet: serveri ja seadme seis liidetakse kaardi kaupa, keegi ei kirjuta teise edenemist üle */
 function merge7(L,R){const cl=x=>JSON.parse(JSON.stringify(x||{})),lb=(L.updatedAt||0)>=(R.updatedAt||0),B=cl(lb?L:R),O=lb?R:L;
@@ -182,3 +188,46 @@ const accountCard8=accountCard;accountCard=function(){const h=accountCard8();ret
 document.addEventListener('click',async e=>{if(!e.target.closest('#vf8'))return;const m=$('#vm8');try{await apiPost('magic',{email:USER.email});m.textContent='Link saadetud aadressile '+USER.email+'. Ava kiri ja vajuta lingile (vaata ka rämpsposti).'}catch(x){m.textContent='Ühendus puudub. Proovi uuesti.'}});
 /* sama lause mitu korda päevas: õige vastus ei lükka kordamist iga korraga kaugemale (hindame kord päevas) */
 const fsrs8=fsrs;fsrs=function(c,g,now=Date.now()){if(g>1&&c.reps&&c.last&&c.due>now&&ymd(new Date(c.last))===ymd(new Date(now)))return c;return fsrs8(c,g,now)};
+
+// Tähenduselt samad tõlked. Etteütluses tuleb kuuldu täpselt kirja panna.
+const translations30 = {
+  'Hi, my name is Jack.':['Hello, I am Jack.','Hi, I am Jack.'],
+  'Nice to meet you.':['Pleased to meet you.','It is nice to meet you.'],
+  "I'm from Estonia.":['I come from Estonia.'],
+  'Where are you from?':['Where do you come from?'],
+  'What do you do?':['What do you do for a living?'],
+  'I have my own company.':['I own a company.','I have my own business.'],
+  'How are you doing?':['How are you?','How is it going?'],
+  'Fine, thanks. And you?':['I am fine, thank you. How about you?','Good, thanks. And you?'],
+  'What time is it?':['What is the time?'],
+  "It's half past nine.":['It is nine thirty.'],
+  "The meeting is at three o'clock.":['The meeting is at three.'],
+  'Do you have a moment?':['Have you got a moment?','Do you have a minute?'],
+  'I relax on the weekend.':['I relax at the weekend.'],
+  "I'd like a coffee, please.":['Could I have a coffee, please?','Can I get a coffee, please?'],
+  'Can I have the menu?':['Could I see the menu?','May I have the menu?'],
+  'A table for two, please.':['Could we have a table for two, please?'],
+  'What do you recommend?':['What would you recommend?'],
+  "I'll have the chicken.":['I would like the chicken.'],
+  'Is there Wi-Fi here?':['Do you have Wi-Fi here?'],
+  'Can I have the bill, please?':['Could I get the check, please?','The bill, please.'],
+  'Can I pay by card?':['Do you accept cards?','Can I pay with a card?'],
+  'That was delicious.':['That was really tasty.'],
+  'Could I get another water?':['Could I have another glass of water?'],
+  'Is it far?':['Is it a long way?'],
+  'Go straight and then turn left.':['Go straight ahead, then turn left.'],
+  "It's opposite the bank.":['It is across from the bank.'],
+  'Can I walk there?':['Can I get there on foot?'],
+  'Could you show me on the map?':['Can you show me on the map?'],
+  'How much is this?':['How much does this cost?'],
+  'Do you have anything cheaper?':['Do you have something cheaper?'],
+  "I'm just looking.":['I am just browsing.'],
+  'Do you have this in a bigger size?':['Do you have this in a larger size?'],
+  'Can I return it?':['Can I bring it back?'],
+  'Do you give a discount?':['Do you offer a discount?'],
+  'Where is the checkout?':['Where is the cash register?']
+};
+function translation30(target,value){
+  const entered=can7(value);
+  return (translations30[target]||[]).some(a=>can7(a)===entered)?value:target;
+}

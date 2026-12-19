@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 /**
- * LondonSpeak API v4 — kontod (SQLite), sünk, AI-sõber mäluga, TTS.
+ * LondonSpeak API v4 — kontod (SQLite), sünk, AI-õpetaja mäluga, TTS.
  * Privaatsed andmed: ~/londonspeak-private (ls.sqlite, sessions/, tts/, config.php).
  */
 const ET_SPEAKERS = ['mari','albert','kalev','külli','meelis','tambet','vesta','liivika','peeter','indrek','lee','kylli'];
@@ -135,6 +135,35 @@ if ($isPost && !hash_equals($csrf, (string)($_SERVER['HTTP_X_CSRF'] ?? ''))) out
 $hasKey = !empty($CFG['anthropic_key']);
 
 switch ($a) {
+case 'stt': {
+    if (!$isPost) out(['error'=>'POST'],405);
+    if (!$hasKey || (!$uid && empty($CFG['ai_guests']))) out(['error'=>'auth'],403);
+    rl('speech:'.($uid ?: ip()),20,60);
+    rl('speechip:'.ip(),900,86400);
+    rl('speech:all',6000,86400);
+    $wav = file_get_contents('php://input',false,null,0,800001);
+    $n = strlen($wav);
+    if ($n<6444 || $n>800000 || $n%2 || ($_SERVER['CONTENT_TYPE']??'')!=='audio/wav'
+        || substr($wav,0,44)!=='RIFF'.pack('V',$n-8).'WAVEfmt '.pack('VvvVVvv',16,1,1,16000,32000,2,16).'data'.pack('V',$n-44))
+        out(['error'=>'wav'],400);
+    $key = @file_get_contents("$PRIV/stt.key");
+    $url = preg_replace('~/tts/?$~','/stt',(string)($CFG['tts_url']??''));
+    if (!function_exists('sodium_crypto_secretbox') || strlen((string)$key)!==32 || !str_ends_with($url,'/stt'))
+        out(['error'=>'offline'],503);
+    $nonce=random_bytes(24);
+    $body=$nonce.sodium_crypto_secretbox(pack('V',time()).(($_GET['lang']??'et')==='en'?'en':'et').$wav,$nonce,$key);
+    $ch=curl_init($url);
+    $headers=['Content-Type: application/octet-stream','Expect:'];
+    if (!empty($CFG['tts_host'])) $headers[]='Host: '.$CFG['tts_host'];
+    curl_setopt_array($ch,[CURLOPT_POSTFIELDS=>$body,CURLOPT_HTTPHEADER=>$headers,
+        CURLOPT_RETURNTRANSFER=>true,CURLOPT_CONNECTTIMEOUT=>3,CURLOPT_TIMEOUT=>16]);
+    $reply=curl_exec($ch);
+    if (curl_getinfo($ch,CURLINFO_HTTP_CODE)!==200 || !is_string($reply) || strlen($reply)<64)
+        out(['error'=>'speech'],502);
+    $clear=sodium_crypto_secretbox_open(substr($reply,24),substr($reply,0,24),$key);
+    if ($clear===false || !hash_equals($nonce,substr($clear,0,24))) out(['error'=>'speech'],502);
+    out(['text'=>mb_substr(trim(substr($clear,24)),0,600)]);
+}
 
 case 'health':
     out(['ok' => true, 'php' => PHP_VERSION, 'ai' => $hasKey]);
@@ -142,7 +171,7 @@ case 'health':
 case 'me':
     $u = $uid ? userRow($uid) : null;
     if ($u && random_int(1, 10) === 1) q('UPDATE users SET last_seen = ? WHERE id = ?', [time(), $uid]);
-    out(['user' => $u ? pub($u) : null, 'csrf' => $csrf, 'ai' => $hasKey && ($uid || !empty($CFG['ai_guests'])), 'en' => is_file("$PRIV/tts-en/.done") || !empty($CFG['tts_url'])]);
+    out(['user' => $u ? pub($u) : null, 'csrf' => $csrf, 'stt'=>is_file("$PRIV/stt.ready") && function_exists('sodium_crypto_secretbox'), 'ai' => $hasKey && ($uid || !empty($CFG['ai_guests'])), 'en' => is_file("$PRIV/tts-en/.done") || !empty($CFG['tts_url'])]);
 
 case 'register': {
     if (!$isPost) out(['error' => 'POST'], 405);
@@ -254,13 +283,15 @@ case 'tts': { // lubatud ka külalisele
     $v = (string)($_GET['v'] ?? 'mari');
     if ($t === '' || mb_strlen($t) > 400) out(['error' => 'bad text'], 400);
     if ($v === 'en') { // inglise neurohääl (Piper), ette valmis loodud failid
-        $f = "$PRIV/tts-en/" . hash('sha256', $t) . '.wav';
+        $voice=(string)($_GET['voice']??($CFG['tts_voice']??'af_heart'));
+        if(!in_array($voice,['af_heart','af_bella','bf_emma'],true)) $voice='af_heart';
+        $f = "$PRIV/tts-en/" . hash('sha256', $voice==='af_heart'?$t:$voice.'|'.$t) . '.wav';
         if (!is_file($f) || filesize($f) < 1000) { // puudub → küsi hääleteenuselt (VPS, Kokoro), kui see on seadistatud
             $tu = (string)($CFG['tts_url'] ?? '');
             if ($tu === '') out(['error' => 'not generated'], 404);
             rl('ttsen:' . ($uid ?: ip()), $uid ? 1500 : 300, 86400);
             rl('ttsen:all', 4000, 86400);
-            $ch = curl_init($tu . '?v=' . rawurlencode((string)($CFG['tts_voice'] ?? 'af_heart')) . '&t=' . rawurlencode($t));
+            $ch = curl_init($tu . '?v=' . rawurlencode($voice) . '&t=' . rawurlencode($t));
             curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 25, CURLOPT_CONNECTTIMEOUT => 5, CURLOPT_HTTPHEADER => empty($CFG['tts_host']) ? [] : ['Host: ' . $CFG['tts_host']]]);
             $wav = curl_exec($ch); $code = curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
             if ($code !== 200 || !is_string($wav) || strlen($wav) < 1000 || substr($wav, 0, 4) !== 'RIFF') out(['error' => 'tts failed'], 502);
@@ -331,7 +362,7 @@ case 'report': {
         out($p);
     }
 
-    $friend = preg_replace('/[^\p{L} \-]/u', '', mb_substr((string)($b['friend'] ?? 'Sam'), 0, 20)) ?: 'Sam';
+    $friend = preg_replace('/[^\p{L} \-]/u', '', mb_substr((string)($b['friend'] ?? 'Mia'), 0, 20)) ?: 'Mia';
     $hh = (array)($b['history'] ?? []); $lastM = $hh ? end($hh) : null;
     $lastTxt = (is_array($lastM) && ($lastM['role'] ?? '') === 'user') ? mb_substr(trim((string)($lastM['text'] ?? '')), 0, 600) : '';
     $scenario = mb_substr((string)($b['scenario'] ?? ''), 0, 300);
@@ -343,7 +374,7 @@ case 'report': {
     foreach (array_slice((array)($L['recent'] ?? []), 0, 8) as $r) { if (is_array($r) && isset($r['en'], $r['et'])) $recent[] = mb_substr((string)$r['en'], 0, 120) . ' = ' . mb_substr((string)$r['et'], 0, 120); }
     $errs = $id ? q('SELECT better FROM errs WHERE user_id = ? ORDER BY id DESC LIMIT 6', [$id])->fetchAll(PDO::FETCH_COLUMN) : [];
     $facts = array_reverse(q('SELECT fact FROM memory WHERE user_id = ? ORDER BY id DESC LIMIT 40', [$id])->fetchAll(PDO::FETCH_COLUMN));
-    $sys = "You are $friend, an AI English-speaking friend and personal tutor for $first, a native Estonian speaker learning English (CEFR level $level, knows about " . (int)($L['known'] ?? 0) . " words). You are an AI and say so honestly if asked; you are warm, funny, curious about $first's life, and encouraging. You are not a replacement for human friends.\n"
+    $sys = "You are $friend, a female AI English teacher fluent in native Estonian and English for $first, a native Estonian speaker learning English (CEFR level $level, knows about " . (int)($L['known'] ?? 0) . " words). You are an AI and say so honestly if asked; you are warm, funny, curious about $first's life, and encouraging. You are not a replacement for human friends.\n"
         . ($scenario !== '' ? "Role-play scenario (stay in it): $scenario\n" : "Free, friendly conversation. Follow up on what you remember about $first.\n")
         . "WHAT YOU REMEMBER ABOUT $first:\n" . ($facts ? '- ' . implode("\n- ", $facts) : '(nothing yet — get to know them)') . "\n"
         . "LEARNER MODEL:\nSentences they struggle with: " . ($weak ? implode(' | ', $weak) : 'none recorded') . "\nRecently learned (EN = ET): " . ($recent ? implode(' | ', $recent) : 'none yet') . "\n"
@@ -352,12 +383,15 @@ case 'report': {
         . ($focus ? 'Grammar topics to practise now: ' . implode(' | ', $focus) . "\n" : '')
         . "RULES:\n- Keep each reply SHORT (1-3 sentences, ~30 words max), natural spoken English at level $level or slightly above, and end with a question so $first keeps talking.\n"
         . "- Naturally reuse vocabulary/structures from the learner model. About every 5th turn, briefly quiz one recently learned phrase (give the Estonian, ask how to say it in English) and react to the answer.\n"
-        . "- If $first writes in Estonian or is stuck, help them say it in English.\n- If their LAST message (quoted below) has a real grammar or word-choice mistake, give the corrected version of THAT message only (ignore punctuation/capitalisation). Never repeat or mention corrections of earlier messages; if the last message is fine, leave correction and tip_et empty.\n"
+        . "- The learner speaks Estonian or English. Understand Estonian directly. Set input_et to true when they use Estonian or explicitly request Estonian. In this case first answer their meaning in natural Estonian in reply_et, and model the same meaning in simple English in reply. Never grade Estonian as broken English. For garbled transcripts or a third language, do not guess the meaning or give corrections. Ask them to repeat in Estonian and set unclear to true. Never infer a name from misheard audio.\n- If their LAST message (quoted below) has a real grammar or word-choice mistake, give the corrected version of THAT message only (ignore punctuation/capitalisation). Never repeat or mention corrections of earlier messages; if the last message is fine, leave correction and tip_et empty.\n"
         . "- In a role-play, speak in your role from the very first message and set the scene (e.g. as the waiter: greet the guest and offer the menu). Do not introduce yourself as an English friend and do not ask for their name unless the role needs it. Suggestions must fit the scene.\n"
         . "- reply_et and tip_et must be natural, grammatically correct Estonian; tip_et is one short sentence about the mistake in the LAST message only.\n"
         . 'LAST MESSAGE TO CHECK: ' . json_encode($lastTxt, JSON_UNESCAPED_UNICODE) . "\n"
-        . "Reply ONLY with JSON: {\"reply\":\"your English reply\",\"reply_et\":\"Estonian translation\",\"correction\":\"corrected version of their last message, or empty string\",\"tip_et\":\"one short tip in Estonian about the mistake, or empty\",\"suggestions\":[\"2-3 short, natural and grammatically correct things $first could say next, in English\"],\"memory_add\":[\"0-2 NEW durable facts $first just stated about themselves (short, English, third person); empty if none\"]}";
+        . "Reply ONLY with JSON: {\"input_et\":false,\"unclear\":false,\"reply\":\"your English reply\",\"reply_et\":\"Estonian translation\",\"correction\":\"corrected version of their last message, or empty string\",\"tip_et\":\"one short tip in Estonian about the mistake, or empty\",\"suggestions\":[\"2-3 short, natural and grammatically correct things $first could say next, in English\"],\"memory_add\":[\"0-2 NEW durable facts $first just stated about themselves (short, English, third person); empty if none\"]}";
     $msgs = turns((array)($b['history'] ?? []), 16);
+    if (($b['spokenLang']??'')==='et') {
+        $sys.="\nThe last message is an Estonian speech transcript with possible recognition errors. Set input_et=true. Interpret natural Estonian, give one brief Estonian explanation and a practical English example. When unsure ask for clarification, never guess Spanish or Portuguese. Do not retain facts based on uncertain audio.";
+    }
     if (!$msgs || $msgs[0]['role'] !== 'user') array_unshift($msgs, ['role' => 'user', 'content' => '(Start or continue the conversation with a friendly greeting.)']);
     if (count($msgs) > 1 && $msgs[1]['role'] === 'user') { $msgs[1]['content'] = $msgs[0]['content'] . "\n" . $msgs[1]['content']; array_shift($msgs); }
     $txt = ai($sys, $msgs, 500);
@@ -367,6 +401,11 @@ case 'report': {
     $p += ['reply' => '', 'reply_et' => '', 'correction' => '', 'tip_et' => '', 'suggestions' => []];
     if (!is_string($p['reply']) || trim($p['reply']) === '') out(['error' => 'ai failed'], 502);
     // parandus peab käima viimase sõnumi kohta: kui see ei sarnane öelduga, on mudel kordanud vana parandust → jäta ära
+    if (($b['spokenLang']??'')==='et') $p['input_et']=true;
+    if(!empty($p['unclear'])){
+        $p=array_replace($p,['reply'=>'Could you say that again?', 'reply_et'=>'Ma ei kuulnud päris täpselt. Kas saad palun korrata?', 'input_et'=>true,'suggestions'=>[],'memory_add'=>[]]);
+    }
+    if(!empty($p['input_et'])) {$p['correction']='';$p['tip_et']='';}
     if (!is_string($p['correction'])) $p['correction'] = '';
     if ($p['correction'] !== '') { similar_text(mb_strtolower($lastTxt), mb_strtolower($p['correction']), $pc); if ($lastTxt === '' || $pc < 40) { $p['correction'] = ''; $p['tip_et'] = ''; } }
     foreach (($id ? strs($p['memory_add'] ?? [], 2, 200) : []) as $f) {

@@ -2,14 +2,22 @@
 import sys, subprocess, time, os, json
 from playwright.sync_api import sync_playwright
 ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-mock=subprocess.Popen(['php','-S','127.0.0.1:8799','-t','/home/claude/mock'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
-srv=subprocess.Popen(['php','-S','127.0.0.1:8765','-t',ROOT],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL);time.sleep(1);base='http://127.0.0.1:8765/'
+import tempfile, shutil, atexit
+tmp=tempfile.TemporaryDirectory()
+source=ROOT
+ROOT=tmp.name+'/web/app'
+shutil.copytree(source,ROOT,ignore=shutil.ignore_patterns('.git','node_modules','*.sqlite*','config.php'))
+priv=tmp.name+'/londonspeak-private'
+os.mkdir(priv)
+mock=subprocess.Popen(['php','-S','127.0.0.1:8899','-t',ROOT+'/tests/mock'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+srv=subprocess.Popen(['php','-S','127.0.0.1:8865','-t',ROOT],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL);time.sleep(1);base='http://127.0.0.1:8865/'
+atexit.register(srv.terminate);atexit.register(mock.terminate)
 STUB="""Object.defineProperty(window,'speechSynthesis',{configurable:true,value:{speak(u){setTimeout(()=>u.onend&&u.onend(),20)},cancel(){},getVoices(){return[{name:'Test Voice',lang:'en-US'}]},onvoiceschanged:null}});
 window.SpeechSynthesisUtterance=function(t){this.text=t};HTMLMediaElement.prototype.play=function(){setTimeout(()=>this.onended&&this.onended(),20);return Promise.resolve()};
 window.confirm=()=>true;"""
 import secrets
 TPW=secrets.token_urlsafe(12)
-errs=[];ok=0;SH='/home/claude/shots';os.makedirs(SH,exist_ok=True)
+errs=[];ok=0;SH=os.getenv("LS_SHOTS",tmp.name+"/shots");os.makedirs(SH,exist_ok=True)
 def chk(c,m):
     global ok
     if not c: raise AssertionError(m)
@@ -35,10 +43,12 @@ def answer(pg,name,seen):
     pg.click('#cont');return True
 with sync_playwright() as p:
     for name,vp,mob in [('mobiil',{'width':390,'height':844},True),('arvuti',{'width':1280,'height':900},False)]:
-        b=p.chromium.launch();ctx=b.new_context(viewport=vp,is_mobile=mob,has_touch=mob,bypass_csp=True);pg=ctx.new_page();pg.add_init_script(STUB)
+        print(name,flush=True)
+        b=p.chromium.launch(args=['--disable-gpu'],executable_path=os.getenv("CHROMIUM"));ctx=b.new_context(viewport=vp,is_mobile=mob,has_touch=mob,bypass_csp=True);pg=ctx.new_page();pg.add_init_script(STUB)
         pg.on('pageerror',lambda e:errs.append(str(e)));pg.on('console',lambda m:m.type=='error' and 'Failed to load resource' not in m.text and errs.append(m.text))
         # puhas algus serveris
-        open('/home/londonspeak-private/config.php','w').write("<?php return ['anthropic_key'=>'test-local','api_url'=>'http://127.0.0.1:8799/','owner_email'=>'test@example.test','ai_guests'=>false];\n");subprocess.run('rm -rf /home/londonspeak-private/ls.sqlite* /home/londonspeak-private/sessions/*',shell=True)
+        shutil.rmtree(priv);os.mkdir(priv)
+        open(priv+'/config.php','w').write("<?php return ['anthropic_key'=>'test-local','api_url'=>'http://127.0.0.1:8899/','owner_email'=>'test@example.test','ai_guests'=>false];\n")
         pg.goto(base);pg.wait_for_selector('#guest');pg.screenshot(path=f'{SH}/{name}-auth.png')
         pg.click('#guest');pg.wait_for_selector('.ob h1');chk('Tere, sõber' in pg.content(),'külaline');chk(pg.evaluate('AI_ON')==False,'AI külalisele vaikimisi väljas');r=pg.evaluate("apiPost('chat',{history:[]}).then(r=>r.status)");chk(r==503,'külalise AI keelatud');pg.evaluate("S.onb=true;S.days[ymd()]={xp:7,rev:0,nw:0,ok:0,sec:0,talk:0};save();render()");pg.wait_for_selector('[data-act=mkacc]');pg.screenshot(path=f'{SH}/{name}-guest.png')
         chk('tänast tundi' in pg.inner_text('#go') and 'min' in pg.inner_text('#go small') and pg.locator('.view .btn:not(.sec):not(.ghost)').count()==1,'avalehel üks kuldne peanupp, mis ütleb, mida käivitab');chk(pg.locator('.view #xpnow').count()==0 and 'Uued laused täna' in pg.inner_text('.day5'),'XP ainult päiskaardil, päeva kvoot selgelt nimetatud')
@@ -106,7 +116,7 @@ with sync_playwright() as p:
             pg.evaluate("(()=>{const w=document.querySelector('#gw').dataset.w;[...document.querySelectorAll('#ses .choice')].find(b=>b.textContent===G[w]).click()})()");time.sleep(.35)
         pg.wait_for_selector('#gfin',timeout=8000);chk(pg.evaluate("S.gbest")>=2,'sõnasprint');pg.screenshot(path=f'{SH}/{name}-game.png');pg.click('#gfin')
         pg.click('[data-act=dict]');pg.fill('#dq','coffee');pg.wait_for_selector('#dres [data-add]');pg.locator('#dres [data-add]').first.click();chk(pg.evaluate("S.myw.some(w=>w.en==='coffee')"),'sõnastikust lisatud')
-        pg.fill('#dq','');pg.fill('#pk','mehaanikainsener');pg.click('#pkb');pg.wait_for_selector('#pka');pg.click('#pka');chk(pg.evaluate("S.myw.some(w=>w.en==='torque wrench')"),'erialasõnad lisatud')
+        pg.fill('#dq','');pg.fill('#pk','mehaanikainsener');pg.click('#pkb');pg.wait_for_selector('#pka',timeout=8000);pg.click('#pka');chk(pg.evaluate("S.myw.some(w=>w.en==='torque wrench')"),'erialasõnad lisatud')
         pg.fill('#dq','serendipity');pg.click('#dai');pg.wait_for_function("document.querySelector('#dres').textContent.includes('õnnelik juhus')");pg.screenshot(path=f'{SH}/{name}-dict.png');pg.click('#sx')
         k=pg.evaluate("fetch('api.php?a=push_key').then(r=>r.json())");chk(len(k['key'])==87,'vapid võti')
         r=pg.evaluate("apiPost('push_sub',{endpoint:'https://fcm.googleapis.com/fcm/send/test',hour:18,tz:120}).then(r=>r.json())");chk(r.get('ok'),'push sub')
@@ -125,7 +135,7 @@ with sync_playwright() as p:
         pg.click('[data-act=history]');pg.wait_for_selector('[data-cv]');pg.click('[data-cv]');pg.wait_for_selector('#ovb .bubble.you');pg.screenshot(path=f'{SH}/{name}-history.png');pg.click('#sx');pg.wait_for_selector('[data-cv]');pg.click('#sx')
         pg.click('[data-t=home]');pg.click('[data-act=hf]');pg.wait_for_selector('.hf');pg.click('#sx')
         pg.click('[data-t=me]');chk(pg.locator('#sv').count()==0 and pg.locator('#etv,#env').count()==0,'salvestusnuppu ja topelt häälevalikut pole');pg.select_option('#goal','130');chk(pg.evaluate("S.goal")==130 and 'Salvestatud' in pg.inner_text('#toast'),'seaded salvestuvad kohe')
-        pg.fill('#frn','Mia');pg.locator('#frn').blur();chk(pg.evaluate("S.set.friend")=='Mia','AI-sõbra nimi salvestub kohe');pg.fill('#frn','Sam');pg.locator('#frn').blur()
+        pg.fill('#frn','Emma');pg.locator('#frn').blur();chk(pg.evaluate("S.set.friend")=='Emma','õpetaja nimi salvestub kohe');pg.fill('#frn','Mia');pg.locator('#frn').blur()
         pg.click('[data-act=voices]');pg.wait_for_selector('[data-vs="albert"]');pg.click('[data-vp="albert"]');pg.click('[data-vs="albert"]');chk(pg.evaluate("S.set.etV")=='albert','eesti hääl valitud')
         pg.click('[data-vt=en]');pg.wait_for_selector('[data-vs="Test Voice"]');pg.click('[data-vp="Test Voice"]');pg.click('[data-vs="Test Voice"]');chk(pg.evaluate("S.set.enV")=='Test Voice','inglise hääl valitud')
         pg.click('[data-vt=fr]');pg.click('[data-vs="Test Voice"]');chk(pg.evaluate("S.set.frV")=='Test Voice','sõbra hääl valitud');pg.screenshot(path=f'{SH}/{name}-voices.png');pg.click('#sx')
@@ -137,7 +147,7 @@ with sync_playwright() as p:
         pg.click('#adm');pg.wait_for_selector('#ovb .kpis');chk('test@example.test' in pg.inner_text('#ovb'),'admin')
         pg.fill('#akey','vale');pg.click('#asave');pg.wait_for_function("document.querySelector('#amsg2').textContent.includes('sk-ant-')")
         pg.fill('#akey','sk-ant-'+'t'*30);pg.click('#asave');pg.wait_for_function("document.querySelector('#amsg2').textContent.includes('töötab')");pg.screenshot(path=f'{SH}/{name}-admin.png')
-        cfg=open('/home/londonspeak-private/config.php').read();chk('sk-ant-tttt' in cfg and 'owner_email' in cfg and 'api_url' in cfg,'config salvestatud');chk('sk-ant-tt' not in pg.content() and pg.input_value('#akey')=='','võtit ei näidata');pg.click('#sx')
+        cfg=open(priv+'/config.php').read();chk('sk-ant-tttt' in cfg and 'owner_email' in cfg and 'api_url' in cfg,'config salvestatud');chk('sk-ant-tt' not in pg.content() and pg.input_value('#akey')=='','võtit ei näidata');pg.click('#sx')
         pg.reload();pg.wait_for_selector('.top');chk(pg.evaluate("S.onb && S.goal===130"),'püsib pärast reload')
         time.sleep(2);pg.click('[data-t=me]');pg.click('#lo');pg.wait_for_selector('#af');chk(pg.evaluate("fetch('api.php?a=state').then(r=>r.status)")==401,'välja logitud')
         pg.fill('#ae','test@example.test');pg.fill('#ap',TPW);pg.click('#asub');pg.wait_for_selector('.top');chk(pg.evaluate("S.goal===130 && Object.keys(S.cards).length>=3 && S.myw.length>=1"),'edenemine pärast sisselogimist')

@@ -74,7 +74,7 @@ async function bdSearch(q){await bdInit();if(!BD.idx||q.length<2)return[];const 
   const seen=new Set();return out.filter(x=>!seen.has(x[0])&&seen.add(x[0])).sort((a,b)=>a[0].length-b[0].length).slice(0,30)}
 window.bdLook=bdLook;
 
-/* ---------- vahelesegamine: kasutaja hakkab rääkima ja AI-sõber jääb vait ---------- */
+/* ---------- vahelesegamine: kasutaja hakkab rääkima ja AI-õpetaja jääb vait ---------- */
 function bargeIn(reply,Ctor=SR){if(!Ctor||S.set.barge===false)return null;const known=new Set(norm(reply));
   let br=null,cut=false,over=false,n=0,ci=0,text='',tm=0,done;const p=new Promise(r=>done=r);
   const start=()=>{if(over||n++>3)return;try{br=new Ctor();br.lang=S.set.enLang;br.interimResults=true;br.continuous=true;
@@ -90,7 +90,7 @@ function bargeIn(reply,Ctor=SR){if(!Ctor||S.set.barge===false)return null;const 
 let STORIES=null;
 function storyRow(){if(!STORIES)return '';const li=LEVELS.indexOf(levelInfo().level);const s=STORIES.find(x=>!S.cards['st:'+x.id]&&LEVELS.indexOf(x.level)<=li+1);
   return s?`<button class="lrow" data-act="story:${s.id}"><div class="ico">📚</div><div class="grow"><b>Loe ja kuula: ${esc(s.title)}</b><div class="sm mut">${s.level} · lühike lugu ${s.q.length} küsimusega</div></div><span class="mut">›</span></button>`:''}
-async function showStories(){if(!STORIES){try{STORIES=await (await fetch('stories.json?v=27')).json()}catch(e){toast('Lugusid ei saanud laadida');return}}
+async function showStories(){if(!STORIES){try{STORIES=await (await fetch('stories.json?v=30')).json()}catch(e){toast('Lugusid ei saanud laadida');return}}
   overlay('📚 Lood',`<div class="mut sm" style="margin-bottom:12px">Loe, kuula ja kontrolli, kas said aru. Iga sõna on puudutatav.</div>`+STORIES.map(s=>`<button class="lrow" data-st="${s.id}"><div class="ico">${S.cards['st:'+s.id]?'✓':s.level}</div><div class="grow"><b>${esc(s.title)}</b><div class="sm mut">${s.level} · ${s.paras.join(' ').split(/\s+/).length} sõna · ${s.q.length} küsimust</div></div><span class="mut">›</span></button>`).join(''));
   $$('[data-st]').forEach(b=>b.onclick=()=>openStory(b.dataset.st))}
 function openStory(id){const s=STORIES.find(x=>x.id===id);if(!s)return;let tok=0;
@@ -146,13 +146,13 @@ window.authScreen=function(note){authScreen0(note);const f=$('#af');if(!f)return
   const seg=$('.ob .seg');seg.parentNode.insertBefore(d,seg);const sb=$('#asub');if(sb)sb.classList.add('sec');
   $('#guest').onclick=()=>{try{sessionStorage.removeItem('ls.demo')}catch(e){}localStorage.setItem('ls.guest','1');location.replace(location.pathname)}};
 const accountCard0=accountCard;
-window.accountCard=function(){if(USER&&USER.guest)return `<div class="card"><h3>Konto</h3><div class="sm mut" style="margin:8px 0 14px">See on demo: iga uus külastus algab algusest. Kui lood konto kohe, tuleb selle külastuse edenemine kaasa, telefon ja arvuti näevad sama seisu ning lisanduvad AI-sõbra mälu ja meeldetuletused.</div><button class="btn" data-act="mkacc">Loo tasuta konto</button></div>`;return accountCard0()};
+window.accountCard=function(){if(USER&&USER.guest)return `<div class="card"><h3>Konto</h3><div class="sm mut" style="margin:8px 0 14px">See on demo: iga uus külastus algab algusest. Kui lood konto kohe, tuleb selle külastuse edenemine kaasa, telefon ja arvuti näevad sama seisu ning lisanduvad õpetaja mälu ja meeldetuletused.</div><button class="btn" data-act="mkacc">Loo tasuta konto</button></div>`;return accountCard0()};
 
 /* ---------- AI seaded (admin) ---------- */
 function aiNote(){return USER&&USER.guest?AIT()+' on kontoga kasutajatele. Loo tasuta konto (Seaded → Konto), siis saad vestelda.':USER&&USER.admin?'Vestlus AI-ga vajab Anthropicu API võtit. Lisa see: Seaded → Admin → AI seaded.':'Vestlus AI-ga pole veel sisse lülitatud. Dialoogid, tunnid ja hääldus töötavad ka ilma.'}
 window.showAdmin=async function(){overlay('⚙︎ Admin','<div class="mut">Laadin…</div>');let j={},c={};try{[j,c]=await Promise.all([fetch('api.php?a=admin',{cache:'no-store'}).then(r=>r.json()),fetch('api.php?a=admin_cfg',{cache:'no-store'}).then(r=>r.json())])}catch(e){}
   const d=t=>t?new Date(t*1000).toLocaleDateString('et-EE'):'–',b=$('#ovb');if(!b)return;
-  b.innerHTML=`<div class="card"><h3>AI seaded</h3><div class="sm" style="margin:8px 0 2px;font-weight:700;color:${c.has_key?'var(--ok)':'var(--bad)'}" id="kst">${c.has_key?'✓ API võti on serveris olemas':'✕ API võti puudub – AI-sõber ja AI-sõnastik ei tööta'}</div>
+  b.innerHTML=`<div class="card"><h3>AI seaded</h3><div class="sm" style="margin:8px 0 2px;font-weight:700;color:${c.has_key?'var(--ok)':'var(--bad)'}" id="kst">${c.has_key?'✓ API võti on serveris olemas':'✕ API võti puudub – AI-õpetaja ja AI-sõnastik ei tööta'}</div>
     <label class="f">Anthropicu API võti (algab sk-ant-)</label><input id="akey" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="${c.has_key?'Uue võtme sisestamine asendab vana':'Kleebi võti siia'}" style="-webkit-text-security:disc">
     <div class="xs dim" style="margin-top:6px">Võti salvestatakse ainult serverisse (väljaspool veebikausta) ja seda ei näidata enam kunagi. Võtme saad: platform.claude.com → API keys → Create key.</div>
     <label class="f">AI ka külalistele (ilma kontota)</label><select id="agu"><option value="0" ${c.ai_guests?'':'selected'}>Ei – ainult sisselogitud kasutajad</option><option value="1" ${c.ai_guests?'selected':''}>Jah – kõik külastajad (kulub rohkem)</option></select>
@@ -162,14 +162,14 @@ window.showAdmin=async function(){overlay('⚙︎ Admin','<div class="mut">Laadi
   $('#asave').onclick=async()=>{const m=$('#amsg2'),body={ai_guests:$('#agu').value==='1'},k=$('#akey').value.trim();if(k)body.key=k;$('#asave').disabled=true;m.style.color='var(--mut)';m.textContent='Salvestan ja testin ühendust…';
     let r={};try{r=await (await apiPost('admin_cfg',body)).json()}catch(e){}$('#asave').disabled=false;
     if(!r.ok){m.style.color='var(--bad)';m.textContent=r.msg||'Salvestamine ebaõnnestus.';return}$('#akey').value='';
-    if(r.test){AI_ON=true;m.style.color='var(--ok)';m.textContent='✓ Salvestatud. Võti töötab – AI-sõber on sees.';$('#kst').style.color='var(--ok)';$('#kst').textContent='✓ API võti on serveris olemas';sfx.win()}
+    if(r.test){AI_ON=true;m.style.color='var(--ok)';m.textContent='✓ Salvestatud. Võti töötab – AI-õpetaja on sees.';$('#kst').style.color='var(--ok)';$('#kst').textContent='✓ API võti on serveris olemas';sfx.win()}
     else if(r.has_key){m.style.color='var(--bad)';m.textContent='Salvestatud, aga Anthropic ei võtnud võtit vastu. Kontrolli, et võti on õige ja kontol on krediiti.'}
     else{m.style.color='var(--mut)';m.textContent='Salvestatud. Võtit pole veel lisatud.'}}};
 
 /* ---------- avalehe harjutuste ruudustik ---------- */
 function practiceGrid(){const st=STORIES?STORIES.filter(x=>S.cards['st:'+x.id]).length+'/'+STORIES.length+' loetud':'Loe ja kuula';
   const T=[['friend','🤖',AIT(),'Vestle vabalt inglise keeles'],['hf','🎧','Kuulamisrežiim','Kuula lauseid, nt autos'],['stories','📚','Lood',st],['game','⏱','Sõnasprint',S.gbest?'Rekord '+S.gbest+' sõna':'60 sekundit'],['snd','👄','Hääldus','th · w/v · rõhk'],['dict','🔎','Sõnastik','Otsi ja lisa sõnu']];
-  return `<div class="sec-t"><h3>Vaba harjutamine</h3><span class="sm mut">vali ise, mida veel teha</span></div><div class="grid2">${T.map(([a,i,t,d])=>`<button class="tile" data-act="${a}"><div class="ic">${i}</div><div><b>${t}</b><span>${d}</span></div></button>`).join('')}</div>`}
+  return `<div class="sec-t"><h3>Vaba harjutamine</h3><span class="sm mut">vali ise, mida veel teha</span></div><div class="grid2">${T.map(([a,i,t,d])=>`<button class="tile" data-act="${a}"><div class="ic">${practiceIcon30(a)}</div><div><b>${t}</b><span>${d}</span></div></button>`).join('')}</div>`}
 
 /* ---------- vestluste ajalugu ja vead ---------- */
 const dstr=t=>new Date(t*1000).toLocaleDateString('et-EE',{day:'numeric',month:'short'});
@@ -195,28 +195,30 @@ const ETV=[['mari','Mari','naine'],['liivika','Liivika','naine'],['külli','Kül
 let _vo='';
 function bestVoice(){const pick=_vo||S.set.enV;if(pick){const v=voices.find(v=>v.name===pick);if(v)return v}
   const want=S.set.enLang.toLowerCase(),pool=voices.filter(v=>v.lang.toLowerCase().replace('_','-')===want),all=pool.length?pool:voices;
-  for(const re of [/premium/i,/enhanced/i,/natural/i,/neural/i,/siri/i,/google/i,/samantha|daniel|ava|zoe|serena|evan|aria|jenny|sonia|ryan|libby/i]){const v=all.find(v=>re.test(v.name));if(v)return v}return all[0]}
-const startFriend0=startFriend;window.startFriend=function(sc){_vo=S.set.frV||(EN_READY?'':'__dev__');return startFriend0(sc)};
+  for(const re of [/samantha|ava|zoe|serena|aria|jenny|sonia|libby|female/i,/premium/i,/enhanced/i,/natural/i,/neural/i,/siri/i,/google/i,/samantha|daniel|ava|zoe|serena|evan|aria|jenny|sonia|ryan|libby/i]){const v=all.find(v=>re.test(v.name));if(v)return v}return all[0]}
+const startFriend0=startFriend;window.startFriend=function(sc){_vo=EN_READY?(teacherVoices[S.set.frV]?S.set.frV:'af_heart'):(S.set.frV||'__dev__');return startFriend0(sc)};
 /* inglise neurohääl serverist (ette loodud laused); muu tekst ja vead → seadme hääl */
 const EN_MISS=new Set();
 function sayEnDev(t,rate){return new Promise(res=>{if(!('speechSynthesis' in window))return res(false);const tok=playTok;try{speechSynthesis.cancel()}catch(e){}
   const u=new SpeechSynthesisUtterance(t);const v=bestVoice();if(v){u.voice=v;u.lang=v.lang}else u.lang=S.set.enLang;u.rate=rate||S.set.rate;
   let done=false;const fin=()=>{if(!done){done=true;res(tok===playTok)}};u.onend=fin;u.onerror=fin;speechSynthesis.speak(u);setTimeout(fin,4000+t.length*150)})}
-let EN_READY=false;
-function sayEn(t0,rate){const t1=String(t0||'').trim(),t=t1.includes(' ')?t1:t1.toLowerCase();if(_vo||S.set.enV||!EN_READY||!t||EN_MISS.has(t))return sayEnDev(t1,rate);
+let EN_READY=false,STT_READY=false;
+const teacherVoices={'af_heart':'Heart','af_bella':'Bella','bf_emma':'Emma'};
+const teacherName=v=>teacherVoices[v]||v||(EN_READY?'Heart':'Seadme hääl');
+function sayEn(t0,rate){const t1=String(t0||'').trim(),t=t1.includes(' ')?t1:t1.toLowerCase();const voice=teacherVoices[_vo]?_vo:'',key=voice+'|'+t;if((!voice&&(_vo||S.set.enV))||!EN_READY||!t||EN_MISS.has(key))return sayEnDev(t1,rate);
   return new Promise(res=>{const tok=playTok;let done=false,fb=false;const fin=ok=>{if(!done){done=true;res(ok)}};
-    const fall=()=>{if(fb||done)return;fb=true;EN_MISS.add(t);if(tok!==playTok)return fin(false);sayEnDev(t1,rate).then(fin)};
+    const fall=()=>{if(fb||done)return;fb=true;EN_MISS.add(key);if(tok!==playTok)return fin(false);sayEnDev(t1,rate).then(fin)};
     try{speechSynthesis.cancel()}catch(e){}const r=Math.max(0.6,Math.min(1.3,(rate||S.set.rate)/0.95));
-    AU.onended=()=>fin(tok===playTok);AU.onerror=fall;AU.src='api.php?a=tts&v=en&t='+encodeURIComponent(t);AU.defaultPlaybackRate=r;AU.playbackRate=r;
+    AU.onended=()=>fin(tok===playTok);AU.onerror=fall;AU.src='api.php?a=tts&v=en&t='+encodeURIComponent(t)+(voice?'&voice='+voice:'');AU.defaultPlaybackRate=r;AU.playbackRate=r;
     const p=AU.play();if(p&&p.catch)p.catch(e=>{if(e&&e.name==='AbortError')return fin(false);fall()});setTimeout(()=>fin(false),25000)})}
 function sayEt(t){return new Promise(res=>{const tok=playTok;AU.onended=AU.onerror=()=>res(tok===playTok);AU.src=etUrl(t);AU.defaultPlaybackRate=1;AU.playbackRate=1;AU.play().catch(()=>res(false));setTimeout(()=>res(false),20000)})}
 const closeOv0=closeOv;window.closeOv=function(){_vo='';closeOv0()};
 const vFlag=l=>({'en-us':'🇺🇸 Ameerika','en-gb':'🇬🇧 Briti','en-au':'🇦🇺 Austraalia','en-ie':'🇮🇪 Iiri','en-in':'🇮🇳 India','en-za':'🇿🇦 Lõuna-Aafrika','en-ca':'🇨🇦 Kanada','en-nz':'🇳🇿 Uus-Meremaa'})[l.toLowerCase().replace('_','-')]||l;
 const vQual=n=>/premium/i.test(n)?'Premium':/enhanced|natural|neural/i.test(n)?'Kvaliteetne':'';
-const STYLES=[['','Sõbralik (vaikimisi)'],['teacher','Õpetaja: selgitab ja annab harjutusi'],['funny','Humoorikas ja kerge'],['business','Asjalik ärikeel']];
+const STYLES=[['','Sõbralik'],['teacher','Õpetaja · selgitab ja annab harjutusi'],['funny','Humoorikas ja kerge'],['business','Asjalik ärikeel']];
 function voicesCard(){const ev=(ETV.find(x=>x[0]===S.set.etV)||ETV[0])[1],dv=EN_READY?'LondonSpeaki hääl':'Seadme parim hääl',sel=(id,o,cur)=>`<select id="${id}">${o.map(([v,l])=>`<option value="${v}" ${String(v)===String(cur)?'selected':''}>${l}</option>`).join('')}</select>`,
    r=(b,t)=>`<div class="plan" style="padding:8px 0;min-height:0"><div class="grow sm mut">${t}</div><b>${esc(b)}</b></div>`;
-  return `<div class="card"><h3>Hääled</h3>${r(ev,'Eesti hääl')}${r(S.set.enV||dv,'Inglise hääl tundides')}${r(S.set.frV||'Seadme parim hääl','Vestlus AI-ga')}
+  return `<div class="card"><h3>Hääled</h3>${r(ev,'Eesti hääl')}${r(S.set.enV||dv,'Inglise hääl tundides')}${r(teacherName(S.set.frV),'Vestlus AI-ga')}
    <button class="btn sec" data-act="voices" style="margin-top:10px">Vali ja kuula hääli</button>
    <details class="fold" style="margin-top:10px"><summary><b>Kiirus ja aktsent</b></summary>
    <label class="f">Eesti hääle kiirus</label>${sel('ets',[[0.8,'Aeglane'],[1,'Tavaline'],[1.2,'Kiire']],S.set.etSpeed)}
@@ -225,12 +227,12 @@ function voicesCard(){const ev=(ETV.find(x=>x[0]===S.set.etV)||ETV[0])[1],dv=EN_
    <label class="f">Kuulamisrežiimi paus lausete vahel</label>${sel('hfp',[[0.7,'Lühike'],[1,'Tavaline'],[1.5,'Pikk']],S.set.hfPause)}</details></div>`}
 let vTab='et';
 function showVoices(){loadVoices();const en=[...voices].sort((a,b)=>(vQual(b.name)?1:0)-(vQual(a.name)?1:0)||a.lang.localeCompare(b.lang)||a.name.localeCompare(b.name));
-  const row=(id,name,sub,on)=>`<div class="lrow" style="cursor:default;${on?'border-color:var(--acc);background:var(--accd)':''}"><button class="play" data-vp="${esc(id)}" style="margin:0;padding:9px 12px">▶</button><div class="grow"><b>${esc(name)}</b><div class="sm mut">${sub}</div></div><button class="go" data-vs="${esc(id)}">${on?'✓ Valitud':'Vali'}</button></div>`;
+  const row=(id,name,sub,on)=>`<div class="lrow" style="cursor:default;${on?'border-color:var(--acc);background:var(--accd)':''}"><button class="play" aria-label="Kuula häält ${esc(name)}" data-vp="${esc(id)}" style="margin:0;padding:9px 12px">▶</button><div class="grow"><b>${esc(name)}</b><div class="sm mut">${sub}</div></div><button class="go" data-vs="${esc(id)}">${on?'✓ Valitud':'Vali'}</button></div>`;
   let body='';
   if(vTab==='et')body=ETV.map(([id,n,g])=>row(id,n,g,S.set.etV===id)).join('');
-  else{const cur=vTab==='en'?S.set.enV:S.set.frV;body=row('',vTab==='en'&&EN_READY?'LondonSpeaki hääl':'Seadme parim hääl',vTab==='en'&&EN_READY?'🇺🇸 Ameerika · kõlab igas seadmes ühtemoodi · soovitatav':'Äpp valib sinu seadmest parima hääle',!cur)+(vTab==='en'?'<div class="cap" style="margin:14px 0 8px">Sinu seadme hääled</div>':'')+
-    (en.length?en.map(v=>row(v.name,v.name,vFlag(v.lang)+(vQual(v.name)?' · '+vQual(v.name):''),cur===v.name)).join(''):'<div class="card flat mut">Selles seadmes ei leitud inglise hääli.</div>')+
-    `<div class="tipbox">${isIOS?'<b>Parem hääl iPhone’is:</b> Seaded → Hõlbustus → Kõnesisu → Hääled → English → laadi alla Premium-hääl (nt Ava või Zoe). Siis ilmub see siia.':'<b>Parem hääl:</b> Androidis Seaded → Kõnesüntees → Google → laadi alla inglise hääled. Arvutis on parimad Edge’i „Natural“ ja Chrome’i „Google“ hääled.'}</div>`}
+  else{const cur=vTab==='en'?S.set.enV:S.set.frV;body=(vTab==='fr'&&EN_READY?Object.entries(teacherVoices).map(([id,label])=>row(id,label,id==='bf_emma'?'Briti inglise · naishääl':'Ameerika inglise · naishääl',(cur||'af_heart')===id)).join(''):row('',vTab==='en'&&EN_READY?'LondonSpeaki hääl':'Seadme parim hääl',vTab==='en'&&EN_READY?'🇺🇸 Ameerika · kõlab igas seadmes ühtemoodi · soovitatav':'Äpp valib sinu seadmest parima hääle',!cur))+(vTab==='en'?'<div class="cap" style="margin:14px 0 8px">Sinu seadme hääled</div>':'')+
+    (vTab==='fr'&&EN_READY?'':en.length?en.map(v=>row(v.name,v.name,vFlag(v.lang)+(vQual(v.name)?' · '+vQual(v.name):''),cur===v.name)).join(''):'<div class="card flat mut">Selles seadmes ei leitud inglise hääli.</div>')+
+    (vTab==='fr'&&EN_READY?'<div class="tipbox">Kuula näidist ja vali ingliskeelne hääl. Eestikeelseks selgituseks vali naishääl jaotises „Eesti“.</div>':`<div class="tipbox">${isIOS?'<b>Parem hääl iPhone’is:</b> Seaded → Hõlbustus → Kõnesisu → Hääled → English → laadi alla Premium-hääl (nt Ava või Zoe). Siis ilmub see siia.':'<b>Parem hääl:</b> Androidis Seaded → Kõnesüntees → Google → laadi alla inglise hääled. Arvutis on parimad Edge’i „Natural“ ja Chrome’i „Google“ hääled.'}</div>`)}
   overlay('🎙️ Hääled',`<div class="seg" style="margin-top:0">${[['et','Eesti'],['en','Inglise'],['fr',AIN()]].map(([k,l])=>`<button data-vt="${k}" class="${vTab===k?'on':''}">${l}</button>`).join('')}</div>${body}`);
   $('#sx').onclick=()=>{stopAudio();closeOv();render()};$$('[data-vt]').forEach(b=>b.onclick=()=>{vTab=b.dataset.vt;showVoices()});
   $$('[data-vp]').forEach(b=>b.onclick=()=>{stopAudio();const id=b.dataset.vp;if(vTab==='et'){const o=S.set.etV;S.set.etV=id;sayEt('Tere! Mina olen sinu eesti keele hääl.');S.set.etV=o}
@@ -247,15 +249,15 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if
 (async()=>{applyTheme();let me=null;
   try{me=await (await fetch('api.php?a=me',{cache:'no-store'})).json()}catch(e){try{const c=JSON.parse(localStorage.getItem('ls.lastuser')||'null');if(c)me={user:c,csrf:'',ai:false};else if(localStorage.getItem('ls.guest'))me={user:null,csrf:'',ai:false}}catch(e2){}}
   if(!me){$('#tabs').classList.add('hide');$('#app').innerHTML='<div class="card" style="margin-top:40px">Ühendus puudub. Kontrolli võrku ja proovi uuesti.<br><button class="btn" style="margin-top:16px" data-reload>Proovi uuesti</button></div>';return}
-  CSRF=me.csrf||'';AI_ON=!!me.ai;EN_READY=!!me.en;const guest=!me.user&&localStorage.getItem('ls.guest')==='1';
+  CSRF=me.csrf||'';AI_ON=!!me.ai;EN_READY=!!me.en;STT_READY=!!me.stt;const guest=!me.user&&localStorage.getItem('ls.guest')==='1';
   if(!me.user&&!guest){localStorage.removeItem('ls.lastuser');if(sessionStorage.getItem('ls.am')==='register'){authMode='register';sessionStorage.removeItem('ls.am')}
     return authScreen(new URLSearchParams(location.search).get('link')==='expired'?'Sisselogimislink on aegunud. Proovi uuesti.':'')}
   USER=me.user||{id:0,name:'sõber',email:'',guest:true};if(me.user){localStorage.setItem('ls.lastuser',JSON.stringify(USER));localStorage.removeItem('ls.guest')}
   LS=USER.guest?'londonspeak.guest':'londonspeak.u'+USER.id;if(USER.guest)demoReset();S=hydrate(JSON.parse(localStorage.getItem(LS)||'null'));applyTheme();
   bdInit();
   try{await loadContent()}catch(e){$('#app').innerHTML='<div class="card" style="margin-top:40px">Sisu laadimine ebaõnnestus. Kontrolli ühendust ja proovi uuesti.<br><button class="btn" style="margin-top:16px" data-reload>Proovi uuesti</button></div>';return}
-  for(const f of ['glossary2','glossary3'])try{Object.assign(G,await (await fetch(f+'.json?v=27')).json())}catch(e){}
-  fetch('stories.json?v=27').then(r=>r.json()).then(j=>{STORIES=j;if(tab==='home'&&sesClosed()&&S.onb)render()}).catch(()=>{});
+  for(const f of ['glossary2','glossary3'])try{Object.assign(G,await (await fetch(f+'.json?v=30')).json())}catch(e){}
+  fetch('stories.json?v=30').then(r=>r.json()).then(j=>{STORIES=j;if(tab==='home'&&sesClosed()&&S.onb)render()}).catch(()=>{});
   regMy();if(!USER.guest){await pull();const g=localStorage.getItem('londonspeak.guest');
     if(g&&!S.updatedAt){try{S=hydrate(JSON.parse(g));regMy();save();localStorage.removeItem('londonspeak.guest');setTimeout(()=>toast('✓ Külalisena tehtud edenemine on nüüd sinu kontol',3500),600)}catch(e){}}}
   applyTheme();render();if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
@@ -263,3 +265,15 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if
 
 /* demo (ilma kontota): iga uus külastus algab puhtalt lehelt; sama vahelehe värskendus jätkab */
 function demoReset(){try{if(sessionStorage.getItem('ls.demo'))return;sessionStorage.setItem('ls.demo','1');Object.keys(localStorage).filter(k=>k.startsWith('londonspeak.guest')).forEach(k=>localStorage.removeItem(k));localStorage.removeItem('ls.noguest')}catch(e){}}
+
+function practiceIcon30(key){
+  const paths={
+    friend:'M21 11a9 8 0 0 1-9 8 11 11 0 0 1-4-.7L3 21l1.5-5A8 8 0 0 1 3 11a9 8 0 0 1 18 0ZM8 10v2m4-5v8m4-6v4',
+    hf:'M3 16v-4a9 9 0 0 1 18 0v4M3 13h4v8H5a2 2 0 0 1-2-2Zm18 0h-4v8h2a2 2 0 0 0 2-2Z',
+    stories:'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14',
+    game:'M20 14a8 8 0 1 1-16 0 8 8 0 1 1 16 0ZM10 2h4m-2 0v4m6 2 2-2m-8 8 3-4',
+    snd:'M2 10v4m4-8v12m4-15v18m4-14v10m4-12v14m4-9v4',
+    dict:'M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Zm-2 5 6 6M7 10h6'
+  };
+  return I5('<path d="'+paths[key]+'"/>');
+}
