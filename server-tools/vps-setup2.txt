@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# LondonSpeak: teeb hääleteenuse kättesaadavaks VPS-i olemasoleva nginxi kaudu (port 80),
+# sest LondonSpeaki majutus ei saa väljuvalt porti 8080 kasutada.
+# Lisab ÜHE uue faili /etc/nginx/conf.d/londonspeak-tts.conf; olemasolevaid nginxi seadeid ei muuda.
+# Käivitus:  curl -fsSL https://snb.ee/londonspeak/vps-setup2.txt | sudo bash
+set -euo pipefail
+ALLOW_IP="198.54.125.115"
+F=/etc/nginx/conf.d/londonspeak-tts.conf
+if [ "$(id -u)" != "0" ]; then echo "Käivita root-õigustes (sudo)."; exit 1; fi
+if ! command -v nginx >/dev/null 2>&1; then echo "VIGA: nginx puudub. Ütle see Claude'ile."; exit 1; fi
+if ! curl -fs -m 5 http://127.0.0.1:8080/health >/dev/null; then echo "VIGA: hääleteenus ei vasta pordil 8080. Saada Claude'ile: journalctl -u londonspeak-tts -n 30 --no-pager"; exit 1; fi
+cat > "$F" <<CONF
+# LondonSpeak TTS – ainult LondonSpeaki majutuse IP-le
+server {
+    listen 80;
+    server_name ls-tts.local;
+    allow $ALLOW_IP;
+    allow 127.0.0.1;
+    deny all;
+    location / {
+        proxy_pass http://127.0.0.1:8080;
+        proxy_read_timeout 90s;
+    }
+}
+CONF
+if nginx -t >/dev/null 2>&1; then
+  systemctl reload nginx
+  CODE=$(curl -s -m 10 -o /dev/null -w '%{http_code}' -H 'Host: ls-tts.local' http://127.0.0.1/health || true)
+  echo
+  echo "=============================================="
+  echo " VALMIS. Kirjuta Claude'ile täpselt see rida:"
+  echo " NGINX OK $CODE"
+  echo "=============================================="
+else
+  rm -f "$F"
+  echo "VIGA: nginxi kontroll ebaõnnestus, muudatus võeti tagasi. Saada Claude'ile käsu 'nginx -t' väljund."
+fi

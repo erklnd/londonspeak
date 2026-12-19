@@ -94,7 +94,7 @@ a.btn{text-decoration:none}
 .node.lock .nb{background:var(--bg2);border-style:dashed;border-color:var(--line2);box-shadow:none;font-size:20px;filter:grayscale(1);opacity:.55}.node.lock .nt{color:var(--dim);font-weight:600}
 .node .nt{margin-top:8px;font-weight:700;font-size:14px;text-align:center;max-width:170px;line-height:1.3}
 .node.cur .nt{font-size:15.5px}
-.node.done .st{letter-spacing:3px;padding-left:3px}.node .st{font-size:12.5px;color:var(--acc);min-height:16px;margin-top:6px;font-weight:700}
+.node .st{font-size:12.5px;color:var(--acc);min-height:16px;margin-top:6px;font-weight:700}
 .node .st:empty{min-height:0;margin-top:2px}
 .node .st .off{color:var(--line2)}
 .node .cta{position:absolute;top:-40px;background:var(--tx);color:var(--bg);font-weight:800;font-size:13px;padding:6px 14px;border-radius:99px;white-space:nowrap;box-shadow:0 8px 18px -8px rgba(0,0,0,.7);animation:bob 2.2s ease-in-out infinite;z-index:1}
@@ -308,7 +308,7 @@ details.fold>summary{list-style:none;cursor:pointer;display:flex;align-items:cen
 .plan.cur5 b{color:var(--acc)}
 .res5{text-align:center;padding:14px 0 18px}
 .lv5{display:flex;align-items:center;gap:12px;margin:0 2px 6px;padding:0 4px}.lv5 .play{margin:0;flex:none}.play.ok5{border-color:var(--ok);color:var(--ok)}
-.ex5{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}.xb5{min-height:62px;border-radius:15px;border:1px solid var(--line);background:var(--bg2);display:grid;place-content:center;text-align:center;gap:2px}.xb5 b{font-family:var(--serif);font-size:16px}.xb5 span{font-size:12.5px;color:var(--mut)}.xb5.on{border-color:var(--ok);background:var(--okd)}.xb5.on span{color:var(--ok);font-weight:700}
+.ex5{display:grid;gap:8px}.xb5{min-height:50px;padding:8px 16px;border-radius:15px;border:1px solid var(--line);background:var(--bg2);display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left}.xb5 b{font-size:15.5px}.xb5 span{font-size:13.5px;color:var(--mut)}.xb5.on{border-color:var(--ok);background:var(--okd)}.xb5.on span{color:var(--ok);font-weight:700}
 .cert{position:relative;border:1px solid var(--acc3);outline:1px solid var(--accl);outline-offset:-10px;border-radius:10px;background:repeating-radial-gradient(circle at 50% 0,rgba(var(--gr),.1) 0 1px,transparent 1px 24px),radial-gradient(90% 60% at 50% 0,rgba(var(--gr),.16),transparent 70%),var(--card);padding:48px 28px 30px;text-align:center;margin:8px 0 18px;box-shadow:0 24px 50px -28px rgba(var(--gr),.55),0 14px 30px -18px rgba(0,0,0,.6)}
 .c-logo{font-family:var(--serif);font-weight:700;font-size:21px}.c-logo b{color:var(--acc)}.c-cap{letter-spacing:.32em;text-transform:uppercase;font-size:12px;color:var(--mut);margin:22px 0 18px}
 .c-name{font-family:var(--serif);font-size:31px;line-height:1.15;margin-bottom:10px}.c-txt{color:var(--mut);font-size:15px}.c-lv{font-family:var(--serif);font-size:26px;color:var(--acc);margin:12px 0}
@@ -334,3 +334,11 @@ input.sw:checked{background:var(--acc);border-color:var(--acc)}input.sw:checked:
 .ctx5{font-size:13px;font-weight:650;color:var(--mut);letter-spacing:.01em;margin:0 0 10px}
 .plan:has(.go):not(.plan:has(.go) ~ .plan) .go{background:var(--card2);border-color:var(--line2);color:var(--tx);box-shadow:none}
 .ses .combo{font-size:13px;font-weight:700;color:var(--acc);white-space:nowrap}
+/* v27 selgus: avalehe peanupp, päeva seis, külalise riba, õpiraja olek „õpitud · test tegemata“ */
+.cta5{flex-direction:column;gap:3px}.cta5 small{font-size:13.5px;font-weight:600;opacity:.78;letter-spacing:0}
+button.plan{width:100%;text-align:left}.day5 .ch5{font-size:22px;line-height:1;color:var(--dim);flex:none}
+.g5c{display:flex;align-items:center;background:var(--tip);border-color:var(--tipl);padding:10px 8px 10px 16px;gap:8px}.g5c .grow{flex-basis:0;line-height:1.4}.g5c .play{margin:0;flex:none}.g5c .x{width:38px;height:38px}
+.node.lrn5 .nb{border-color:var(--line2);border-style:solid;box-shadow:var(--hi),0 0 0 4px rgba(127,127,127,.08),0 10px 22px -12px rgba(0,0,0,.9)}
+.node .st .nt5{color:var(--mut);font-weight:650}
+details.fold:not(.card)>summary{min-height:40px}
+.lv5{flex-wrap:wrap}.lv5 .grow{flex-basis:220px}

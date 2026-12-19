@@ -6,8 +6,8 @@ function streak(){const has=d=>S.days[ymd(d)]?.xp>0,fr=d=>!!(S.frz&&S.frz.used&&
   while(has(d)||fr(d)){if(has(d))n++;d=new Date(d-DAY)}return n}
 function freezeCheck(){if(!S.frz||typeof S.frz!=='object')S.frz={n:0,used:{}};if(!S.frz.used)S.frz.used={};
   const has=d=>S.days[ymd(d)]?.xp>0,y=new Date(Date.now()-DAY),y2=new Date(Date.now()-2*DAY);
-  if(!has(y)&&!S.frz.used[ymd(y)]&&(has(y2)||S.frz.used[ymd(y2)])&&S.frz.n>0){S.frz.n--;S.frz.used[ymd(y)]=1;save();toast('🧊 Seeria külmutus päästis su seeria')}
-  const s=streak();if(s>0&&s%7===0&&has(new Date())&&S.frz.aw!==ymd()){S.frz.aw=ymd();S.frz.n=Math.min(2,(S.frz.n||0)+1);save();toast('🧊 Teenisid seeria külmutuse')}}
+  if(!has(y)&&!S.frz.used[ymd(y)]&&(has(y2)||S.frz.used[ymd(y2)])&&S.frz.n>0){S.frz.n--;S.frz.used[ymd(y)]=1;save();toast('🧊 Vaba päev kasutatud – päevade arvestus jätkub')}
+  const s=streak();if(s>0&&s%7===0&&has(new Date())&&S.frz.aw!==ymd()){S.frz.aw=ymd();S.frz.n=Math.min(2,(S.frz.n||0)+1);save();toast('🧊 7 päeva järjest: teenisid ühe vaba päeva')}}
 
 /* ---------- õppija mudel v2 ---------- */
 function weakUnits(){return C.units.map(u=>({u,m:unitIds(u).reduce((a,id)=>a+(S.mist[id]||0),0)})).filter(x=>x.m>0).sort((a,b)=>b.m-a.m).slice(0,3)}
@@ -20,13 +20,9 @@ function learnerCtx(){const weak=Object.keys(S.mist).filter(id=>ITEM[id]).sort((
   const recent=Object.entries(S.cards).filter(([id,c])=>ITEM[id]&&c.reps).sort((a,b)=>(b[1].last||0)-(a[1].last||0)).slice(0,8).map(([id])=>({en:ITEM[id].en,et:ITEM[id].et}));
   const cu=curUnit();const focus=[...weakUnits().map(x=>x.u),...(cu?[cu]:[])].slice(0,3).map(u=>u.title+': '+u.tip);
   return {weak,recent,focus,style:S.set.frStyle||'',known:knownWords()}}
-function knowCard(){const wu=weakUnits(),ws=weakSkill(),a=acc7(),nq=newQuota();
-  return `<div class="sec-t"><h3>Mida harjutame</h3><span class="sm mut">sinu õppija mudel</span></div><div class="card">
-   ${wu.length?wu.map(x=>`<div class="plan" style="padding:10px 0"><div class="chk" style="border-color:var(--bad);color:var(--bad)">${x.m}</div><div class="grow"><b>${esc(x.u.title)}</b><div class="sm mut">${x.u.level} · ${x.m} eksimust · mälus ${Math.round(unitIds(x.u).reduce((s,id)=>s+(S.cards[id]?Rnow(S.cards[id]):0),0)/x.u.items.length*100)}%</div></div><button class="go" data-act="unit:${x.u.id}">Harjuta</button></div>`).join(''):'<div class="mut sm" style="padding:4px 0 10px">Nõrku teemasid pole veel. Kui eksid, ilmuvad teemad siia ja nii tunnid kui ka AI-sõber keskenduvad neile.</div>'}
-   <div class="plan"><div class="chk on">${ws?'!':'✓'}</div><div class="grow"><b>${ws?'Nõrgim oskus: '+SKN[ws]:'Oskused on tasakaalus'}</b><div class="sm mut">${ws?'Kordamistes tuleb seda harjutusetüüpi nüüd rohkem':'Harjutusetüübid vahelduvad ühtlaselt'}</div></div></div>
-   <div class="plan"><div class="chk on">${nq}</div><div class="grow"><b>Uusi lauseid päevas</b><div class="sm mut">${a==null?'Kohandub, kui oled teinud vähemalt 20 kordamist':'7 päeva täpsus '+Math.round(a*100)+'% · '+(nq<S.set.newPerDay?'tempo ajutiselt aeglasem':nq>S.set.newPerDay?'tempo kiirem, sest läheb hästi':'tempo paras')}</div></div></div>
-   <div class="plan"><div class="chk on">${S.myw.length}</div><div class="grow"><b>Minu sõnad ja fraasid</b><div class="sm mut">Sõnastikust ja AI-vestlustest, korduvad päevatunnis</div></div></div></div>
-   ${USER&&!USER.guest?`<div class="two" style="margin-top:14px"><button class="btn sec" data-act="errs">✍️ Minu vead</button><button class="btn sec" data-act="history">💬 Vestlused</button></div>`:''}`}
+function knowCard(){return ''}
+function progLinks(){const r=(a,i,t,d)=>`<button class="lrow" ${a}><div class="ico">${i}</div><div class="grow"><b>${t}</b><div class="sm mut">${d}</div></div><span class="mut">›</span></button>`;
+  return '<div class="sec-t"><h3>Veel</h3></div>'+r('data-x5="course"','📘','Õppekava ja metoodika','Kuidas kursus on üles ehitatud')+(USER&&!USER.guest?r('data-act="history"','💬','Vestlused AI-ga','Varasemad vestlused ja kokkuvõtted')+r('data-act="errs"','✍️','Vestlustes tehtud vead',AIN()+' jätab need meelde – korda neid siin'):'')}
 
 /* ---------- adaptiivne tasemetest ---------- */
 function catNext(){const L=LEVELS[OB.li],used=new Set(OB.qs.map(q=>q.en));const items=C.units.filter(u=>u.level===L).flatMap(u=>unitIds(u).map(id=>ITEM[id]));
@@ -35,14 +31,12 @@ function catStep(ok){OB.tr.push(OB.li+(ok?0.5:-0.5));OB.li=Math.max(0,Math.min(L
 function catLevel(){const t=OB.tr.slice(-6),m=t.reduce((a,b)=>a+b,0)/Math.max(1,t.length);return LEVELS[Math.max(0,Math.min(LEVELS.length-1,Math.floor(m+0.25)))]}
 
 /* ---------- väljakutsed ja liiga ---------- */
-const CH=[['Teeni {n} XP',d=>d.xp,[40,60,90]],['Õpi {n} uut lauset',d=>d.nw,[5,8,10]],['Tee {n} kordamist',d=>d.rev,[10,20,30]],['Vasta {n} korda õigesti',d=>d.ok,[10,15,25]],['Räägi: AI-sõber, rollimäng või hääldus',d=>d.talk?1:0,[1]],['Õpi {n} minutit',d=>Math.floor((d.sec||0)/60),[5,10,15]]];
+const CH=[['Teeni {n} XP',d=>d.xp,[40,60,90]],['Õpi {n} uut lauset',d=>d.nw,[5,8,10]],['Tee {n} kordamist',d=>d.rev,[10,20,30]],['Vasta {n} korda õigesti',d=>d.ok,[10,15,25]],['Räägi: vestlus AI-ga, dialoog või hääldus',d=>d.talk?1:0,[1]],['Õpi {n} minutit',d=>Math.floor((d.sec||0)/60),[5,10,15]]];
 function dayCh(){const seed=+ymd().replace(/-/g,''),idx=[seed%6,(seed*7+2)%6,(seed*13+4)%6],out=[];for(let i of idx){while(out.some(o=>o.i===i))i=(i+1)%6;const c=CH[i],n=c[2][seed%c[2].length];out.push({i,t:c[0].replace('{n}',n),n,v:Math.min(n,c[1](today()))})}return out}
-function homeExtras(){freezeCheck();const ch=dayCh(),d=today(),done=ch.every(c=>c.v>=c.n);if(done&&!d.chb){d.chb=1;addXP(15);setTimeout(()=>{sfx.win();toast('🎯 Päeva väljakutsed tehtud: +15 XP')},400)}
-  const wu=weakUnits()[0];
-  return `${USER&&USER.guest?`<div class="card install"><div style="font-size:26px">👤</div><div class="grow"><b>Õpid külalisena</b><div class="sm mut">Edenemine on ainult selles seadmes. Konto hoiab selle alles ja sünkroonib seadmete vahel.</div></div><button class="play" data-act="mkacc">Loo konto</button></div>`:''}
-  ${wu?`<button class="lrow" data-act="unit:${wu.u.id}"><div class="ico">🎯</div><div class="grow"><b>Tänane fookus: ${esc(wu.u.title)}</b><div class="sm mut">Siin oled eksinud ${wu.m} korda – 3 minutit harjutust aitab</div></div><span class="mut">›</span></button>`:''}
-  <div class="card"><div class="row" style="justify-content:space-between;margin-bottom:4px"><div class="cap">Päeva väljakutsed</div><span class="sm mut">${S.frz&&S.frz.n?'🧊 '+S.frz.n+' külmutust · ':''}${done?'✓ +15 XP':'+15 XP'}</span></div>
-   ${ch.map(c=>`<div class="plan" style="padding:10px 0"><div class="chk ${c.v>=c.n?'on':''}">${c.v>=c.n?'✓':''}</div><div class="grow"><div style="font-weight:650;font-size:15px">${c.t}</div><div class="bar" style="margin-top:6px;height:6px"><i style="width:${c.v/c.n*100}%"></i></div></div><span class="sm mut">${c.v}/${c.n}</span></div>`).join('')}</div>`}
+function homeExtras(){freezeCheck();const ch=dayCh(),d=today(),n=ch.filter(c=>c.v>=c.n).length,done=n===ch.length;if(done&&!d.chb){d.chb=1;addXP(15);setTimeout(()=>{sfx.win();toast('🎯 Päeva väljakutsed tehtud: +15 XP')},400)}
+  return `${USER&&USER.guest&&!localStorage.getItem('ls.noguest')?`<div class="card g5c"><div class="grow sm"><b>Õpid külalisena.</b> Edenemine on ainult selles seadmes.</div><button class="play" data-act="mkacc">Loo konto</button><button class="x" data-act="noguest" aria-label="Sulge">✕</button></div>`:''}
+  <details class="card fold"><summary><h3>Päeva väljakutsed</h3><span class="sm mut">${n}/${ch.length} tehtud · ${done?'✓ ':''}+15 XP${S.frz&&S.frz.n?' · 🧊 '+nEt(S.frz.n,'vaba päev','vaba päeva'):''}</span></summary>
+   ${ch.map(c=>`<div class="plan" style="padding:10px 0"><div class="chk ${c.v>=c.n?'on':''}">${c.v>=c.n?'✓':''}</div><div class="grow"><div style="font-weight:650;font-size:15px">${c.t}</div><div class="bar" style="margin-top:6px;height:6px"><i style="width:${c.v/c.n*100}%"></i></div></div><span class="sm mut">${c.v}/${c.n}</span></div>`).join('')}</details>`}
 function leagueCard(){const now=new Date(),dow=(now.getDay()+6)%7,ws=new Date(now-dow*DAY);let me=0;for(let i=0;i<=dow;i++)me+=S.days[ymd(new Date(+ws+i*DAY))]?.xp||0;
   const wk=Math.floor((Date.now()/DAY+3)/7),frac=(dow+now.getHours()/24+0.05)/7;
   const rows=['Mia','Leo','Anna','Oskar','Emma','Karl','Liis'].map((n,i)=>({n,xp:Math.round((0.45+Math.abs(Math.sin(wk*7.13+i*3.7))*1.2)*S.goal*7*frac)}));
@@ -57,7 +51,7 @@ function showDict(q0=''){overlay('🔎 Sõnastik',`<input id="dq" placeholder="O
   const askAI=async q=>{const r=$('#dres');r.innerHTML='<div class="mut">Otsin…</div>';let j=null;try{j=await (await apiPost('define',{q})).json()}catch(e){}
     if(!j||j.error){r.innerHTML=`<div class="card flat mut">${j&&j.error==='no_key'?'AI-sõnastik vajab serveris API võtit.':j&&j.error==='rate'?esc(j.msg):'Ei leidnud. Proovi teist sõna.'}</div>`;return}
     r.innerHTML=row(j.en,j.et,`<div class="xs dim" style="margin-top:4px">${esc(j.ipa||'')} ${j.pos?'· '+esc(j.pos):''}</div>${j.ex_en?`<div class="sm" style="margin-top:6px">${esc(j.ex_en)}<br><span class="mut">${esc(j.ex_et||'')}</span></div>`:''}`);bind()};
-  const run=()=>{const q=$('#dq').value.trim().toLowerCase(),r=$('#dres');if(q.length<2){r.innerHTML=`<div class="mut sm">Sõnastikus on ${Object.keys(G).length+(BD.idx?BD.idx.n:0)} sõna ja kõik ${Object.keys(ITEM).length} lauset. ${AI_ON?'Kui sõna siin pole, leiab AI selle üles.':''}<br>＋ lisab sõna sinu kordamistesse.</div>${AI_ON&&USER&&!USER.guest?`<div class="card" style="margin-top:16px"><h3>🤖 Erialasõnad</h3><div class="sm mut" style="margin:6px 0 10px">Kirjuta oma eriala või teema ja AI koostab 12 sõna ja fraasi, mida selles töös päriselt kasutatakse.</div><input id="pk" placeholder="nt mehaanikainsener, keevitus, raamatupidamine" maxlength="80"><div style="margin-top:10px"><button class="btn sec" id="pkb">Koosta sõnapakk</button></div><div id="pkr" style="margin-top:12px"></div></div>`:''}`;
+  const run=()=>{const q=$('#dq').value.trim().toLowerCase(),r=$('#dres');if(q.length<2){r.innerHTML=`<div class="mut sm">Sõnastikus on ${Object.keys(G).length+(BD.idx?BD.idx.n:0)} sõna ja kõik ${C.units.length*10} lauset. ${AI_ON?'Kui sõna siin pole, leiab AI selle üles.':''}<br>＋ lisab sõna sinu kordamistesse.</div>${AI_ON&&USER&&!USER.guest?`<div class="card" style="margin-top:16px"><h3>🤖 Erialasõnad</h3><div class="sm mut" style="margin:6px 0 10px">Kirjuta oma eriala või teema ja AI koostab 12 sõna ja fraasi, mida selles töös päriselt kasutatakse.</div><input id="pk" placeholder="nt mehaanikainsener, keevitus, raamatupidamine" maxlength="80"><div style="margin-top:10px"><button class="btn sec" id="pkb">Koosta sõnapakk</button></div><div id="pkr" style="margin-top:12px"></div></div>`:''}`;
       const pb=$('#pkb');if(pb)pb.onclick=async()=>{const t=$('#pk').value.trim();if(!t)return;pb.disabled=true;$('#pkr').innerHTML='<div class="mut">Koostan…</div>';let j=null;try{j=await (await apiPost('pack',{topic:t,level:S.level})).json()}catch(e){}pb.disabled=false;
         if(!j||!j.items){$('#pkr').innerHTML=`<div class="mut sm">${j&&j.error==='rate'?esc(j.msg):'Ei õnnestunud. Proovi uuesti.'}</div>`;return}
         $('#pkr').innerHTML=`<button class="btn" id="pka" style="margin-bottom:12px">＋ Lisa kõik ${j.items.length} kordamistesse</button>`+j.items.map(it=>row(it.en,it.et)).join('');$$('#pkr [data-say]').forEach(b=>b.onclick=()=>sayEn(b.dataset.say,0.9));$$('#pkr [data-add]').forEach(b=>b.onclick=()=>addWord(b.dataset.add,b.dataset.et));
@@ -96,7 +90,7 @@ function bargeIn(reply,Ctor=SR){if(!Ctor||S.set.barge===false)return null;const 
 let STORIES=null;
 function storyRow(){if(!STORIES)return '';const li=LEVELS.indexOf(levelInfo().level);const s=STORIES.find(x=>!S.cards['st:'+x.id]&&LEVELS.indexOf(x.level)<=li+1);
   return s?`<button class="lrow" data-act="story:${s.id}"><div class="ico">📚</div><div class="grow"><b>Loe ja kuula: ${esc(s.title)}</b><div class="sm mut">${s.level} · lühike lugu ${s.q.length} küsimusega</div></div><span class="mut">›</span></button>`:''}
-async function showStories(){if(!STORIES){try{STORIES=await (await fetch('stories.json?v=26')).json()}catch(e){toast('Lugusid ei saanud laadida');return}}
+async function showStories(){if(!STORIES){try{STORIES=await (await fetch('stories.json?v=27')).json()}catch(e){toast('Lugusid ei saanud laadida');return}}
   overlay('📚 Lood',`<div class="mut sm" style="margin-bottom:12px">Loe, kuula ja kontrolli, kas said aru. Iga sõna on puudutatav.</div>`+STORIES.map(s=>`<button class="lrow" data-st="${s.id}"><div class="ico">${S.cards['st:'+s.id]?'✓':s.level}</div><div class="grow"><b>${esc(s.title)}</b><div class="sm mut">${s.level} · ${s.paras.join(' ').split(/\s+/).length} sõna · ${s.q.length} küsimust</div></div><span class="mut">›</span></button>`).join(''));
   $$('[data-st]').forEach(b=>b.onclick=()=>openStory(b.dataset.st))}
 function openStory(id){const s=STORIES.find(x=>x.id===id);if(!s)return;let tok=0;
@@ -118,13 +112,13 @@ function gamePool(){const ok=v=>v&&v.length<=26&&v[0]!=='('&&!/^[A-ZÕÄÖÜ]/.t
 function startGame(sec=60){const pool=shuffle(gamePool());if(pool.length<8){toast('Õpi enne mõni tund, siis tuleb mäng');return}let i=0,score=0,combo=0,left=sec,miss=[],lock=false;
   $('#ses').classList.remove('hide');document.body.style.overflow='hidden';
   const end=()=>{clearInterval(tm);const rec=score>(S.gbest||0);if(rec)S.gbest=score;addXP(Math.min(15,score));sk('pick',score,score+miss.length);save();rec?sfx.win():sfx.ok();
-    $('#ses').innerHTML=`<div class="hd"></div><div class="stage done"><div class="big">⚡</div><h1 style="margin:14px 0 6px">${score} sõna</h1><div class="mut">${rec?'Uus rekord! 🎉':'Rekord: '+(S.gbest||0)} · +${Math.min(15,score)} XP</div>
+    $('#ses').innerHTML=`<div class="hd"></div><div class="stage done"><div class="big">⏱</div><h1 style="margin:14px 0 6px">${nEt(score,'õige sõna','õiget sõna')}</h1><div class="mut">${rec?'Uus rekord! 🎉':'Rekord: '+(S.gbest||0)} · +${Math.min(15,score)} XP</div>
      ${miss.length?`<div class="card" style="text-align:left;margin-top:18px;max-height:36vh;overflow:auto"><div class="cap" style="margin-bottom:6px">Korda neid</div>${[...new Set(miss)].map(w=>`<div class="plan" style="padding:8px 0"><div class="grow"><b>${esc(w)}</b><div class="sm mut">${esc(G[w])}</div></div><button class="play" data-say="${esc(w)}" style="margin:0;padding:6px 10px">🔊</button></div>`).join('')}</div>`:''}</div>
      <div class="ctrl"><div class="two"><button class="btn sec" id="gag">Uuesti</button><button class="btn" id="gfin">Valmis</button></div></div>`;
     $$('[data-say]').forEach(b=>b.onclick=()=>sayEn(b.dataset.say,0.9));$('#gfin').onclick=()=>{closeOv();render();checkBadges()};$('#gag').onclick=()=>startGame(sec)};
   const draw=()=>{const w=pool[i%pool.length],opts=shuffle([G[w],...shuffle(pool.filter(x=>x!==w&&G[x]!==G[w])).slice(0,3).map(x=>G[x])]);lock=false;
-    $('#ses').innerHTML=`<div class="hd"><button class="x" id="sx">✕</button><div class="prog"><i id="gbar" style="width:${left/sec*100}%"></i></div><div class="combo" style="min-width:60px">${score} ⚡</div></div>
-     <div class="stage"><div class="kind" style="justify-content:center"><span class="k">Sõnasprint${combo>=3?' · 🔥'+combo:''}</span></div><div class="hf" id="gw" data-w="${esc(w)}" style="margin-bottom:28px">${esc(w)}</div>
+    $('#ses').innerHTML=`<div class="hd"><button class="x" id="sx">✕</button><div class="prog"><i id="gbar" style="width:${left/sec*100}%"></i></div><div class="combo" style="min-width:60px">${score} õiget</div></div>
+     <div class="stage"><div class="kind" style="justify-content:center"><span class="k">Sõnasprint${combo>=3?' · '+combo+' järjest':''}</span></div><div class="hf" id="gw" data-w="${esc(w)}" style="margin-bottom:28px">${esc(w)}</div>
      <div class="choices">${opts.map(o=>`<button class="choice" style="text-align:center">${esc(o)}</button>`).join('')}</div></div>`;
     $('#sx').onclick=()=>{clearInterval(tm);closeOv();render()};
     $$('#ses .choice').forEach(b=>b.onclick=()=>{if(lock)return;lock=true;const ok=b.textContent===G[w];if(ok){score++;combo++;b.classList.add('ok');buzz(8);tone([[880,.08]])}
@@ -133,10 +127,9 @@ function startGame(sec=60){const pool=shuffle(gamePool());if(pool.length<8){toas
   const tm=setInterval(()=>{if(sesClosed()){clearInterval(tm);return}left-=0.25;const b=$('#gbar');if(b)b.style.width=Math.max(0,left/sec*100)+'%';if(left<=0)end()},250);draw()}
 
 /* ---------- meeldetuletused (Web Push) ---------- */
-function pushCard(){if(!USER||USER.guest)return voicesCard();return voicesCard()+pushCard0()}
+function pushCard(){return !USER||USER.guest?'':pushCard0()}
 function pushCard0(){const h=S.set.remind;return `<div class="card"><h3>Meeldetuletus</h3><div class="sm mut" style="margin:6px 0 4px">Teavitus tuleb valitud kellaajal ainult siis, kui sa pole sel päeval veel õppinud.${isIOS&&!standalone?' iPhone’is lisa äpp enne avakuvale (Jaga → Lisa avakuvale).':''}</div>
-  <label class="f">Kellaaeg</label><select id="rh"><option value="-1" ${h<0?'selected':''}>Väljas</option>${[7,8,9,12,17,18,19,20,21].map(x=>`<option value="${x}" ${h===x?'selected':''}>${x}:00</option>`).join('')}</select>
-  <div style="margin-top:12px"><button class="btn sec" data-act="push">Salvesta meeldetuletus</button></div></div>`}
+  <label class="f">Kellaaeg</label><select id="rh"><option value="-1" ${h<0?'selected':''}>Väljas</option>${[7,8,9,12,17,18,19,20,21].map(x=>`<option value="${x}" ${h===x?'selected':''}>${x}:00</option>`).join('')}</select></div>`}
 const b64uToBytes=s=>{s=s.replace(/-/g,'+').replace(/_/g,'/');const b=atob(s+'==='.slice((s.length+3)%4));return Uint8Array.from(b,c=>c.charCodeAt(0))};
 async function pushSet(h){try{if(h<0){await apiPost('push_unsub',{});try{const r=await navigator.serviceWorker.ready;const s=await r.pushManager.getSubscription();if(s)await s.unsubscribe()}catch(e){}S.set.remind=-1;save();toast('Meeldetuletus väljas');return}
     if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window)){toast(isIOS?'Lisa äpp enne avakuvale: Jaga → Lisa avakuvale':'See brauser ei toeta teavitusi',4000);return}
@@ -153,10 +146,10 @@ window.authScreen=function(note){authScreen0(note);const f=$('#af');if(!f)return
   const seg=$('.ob .seg');seg.parentNode.insertBefore(d,seg);const sb=$('#asub');if(sb)sb.classList.add('sec');
   $('#guest').onclick=()=>{localStorage.setItem('ls.guest','1');location.replace(location.pathname)}};
 const accountCard0=accountCard;
-window.accountCard=function(){if(USER&&USER.guest)return `<div class="card"><h3>Konto</h3><div class="sm mut" style="margin:8px 0 14px">Õpid külalisena: edenemine on ainult selles seadmes. Konto loomisel tuleb kogu senine edenemine kaasa, lisanduvad sünk, AI-sõbra mälu ja meeldetuletused.</div><button class="btn" data-act="mkacc">Loo tasuta konto</button></div>`;return accountCard0()};
+window.accountCard=function(){if(USER&&USER.guest)return `<div class="card"><h3>Konto</h3><div class="sm mut" style="margin:8px 0 14px">Õpid külalisena: edenemine on ainult selles seadmes. Konto loomisel tuleb kogu senine edenemine kaasa, telefon ja arvuti näevad sama seisu ning lisanduvad AI-sõbra mälu ja meeldetuletused.</div><button class="btn" data-act="mkacc">Loo tasuta konto</button></div>`;return accountCard0()};
 
 /* ---------- AI seaded (admin) ---------- */
-function aiNote(){return USER&&USER.guest?'AI-sõber on kontoga kasutajatele. Loo tasuta konto (Seaded → Konto), siis saad temaga vestelda.':USER&&USER.admin?'AI-sõber vajab Anthropicu API võtit. Lisa see: Seaded → Admin → AI seaded.':'AI-sõber pole veel sisse lülitatud. Rollimängud, tunnid ja hääldus töötavad ka ilma.'}
+function aiNote(){return USER&&USER.guest?AIT()+' on kontoga kasutajatele. Loo tasuta konto (Seaded → Konto), siis saad vestelda.':USER&&USER.admin?'Vestlus AI-ga vajab Anthropicu API võtit. Lisa see: Seaded → Admin → AI seaded.':'Vestlus AI-ga pole veel sisse lülitatud. Dialoogid, tunnid ja hääldus töötavad ka ilma.'}
 window.showAdmin=async function(){overlay('⚙︎ Admin','<div class="mut">Laadin…</div>');let j={},c={};try{[j,c]=await Promise.all([fetch('api.php?a=admin',{cache:'no-store'}).then(r=>r.json()),fetch('api.php?a=admin_cfg',{cache:'no-store'}).then(r=>r.json())])}catch(e){}
   const d=t=>t?new Date(t*1000).toLocaleDateString('et-EE'):'–',b=$('#ovb');if(!b)return;
   b.innerHTML=`<div class="card"><h3>AI seaded</h3><div class="sm" style="margin:8px 0 2px;font-weight:700;color:${c.has_key?'var(--ok)':'var(--bad)'}" id="kst">${c.has_key?'✓ API võti on serveris olemas':'✕ API võti puudub – AI-sõber ja AI-sõnastik ei tööta'}</div>
@@ -175,23 +168,23 @@ window.showAdmin=async function(){overlay('⚙︎ Admin','<div class="mut">Laadi
 
 /* ---------- avalehe harjutuste ruudustik ---------- */
 function practiceGrid(){const st=STORIES?STORIES.filter(x=>S.cards['st:'+x.id]).length+'/'+STORIES.length+' loetud':'Loe ja kuula';
-  const T=[['friend','🤖','AI-keelesõber','Vestle vabalt inglise keeles'],['hf','🎧','Kuulamisrežiim','Käed vabad, autos'],['stories','📚','Lood',st],['game','⚡','Sõnasprint',S.gbest?'Rekord '+S.gbest:'60 sekundit'],['snd','👄','Hääldus','th · w/v · rõhk'],['dict','🔎','Sõnastik','Otsi ja lisa sõnu']];
-  return `<div class="sec-t"><h3>Harjuta</h3></div><div class="grid2">${T.map(([a,i,t,d])=>`<button class="tile" data-act="${a}"><div class="ic">${i}</div><div><b>${t}</b><span>${d}</span></div></button>`).join('')}</div>`}
+  const T=[['friend','🤖',AIT(),'Vestle vabalt inglise keeles'],['hf','🎧','Kuulamisrežiim','Kuula lauseid, nt autos'],['stories','📚','Lood',st],['game','⏱','Sõnasprint',S.gbest?'Rekord '+S.gbest+' sõna':'60 sekundit'],['snd','👄','Hääldus','th · w/v · rõhk'],['dict','🔎','Sõnastik','Otsi ja lisa sõnu']];
+  return `<div class="sec-t"><h3>Vaba harjutamine</h3><span class="sm mut">vali ise, mida veel teha</span></div><div class="grid2">${T.map(([a,i,t,d])=>`<button class="tile" data-act="${a}"><div class="ic">${i}</div><div><b>${t}</b><span>${d}</span></div></button>`).join('')}</div>`}
 
 /* ---------- vestluste ajalugu ja vead ---------- */
 const dstr=t=>new Date(t*1000).toLocaleDateString('et-EE',{day:'numeric',month:'short'});
-async function showHistory(){overlay('💬 Vestlused','<div class="mut">Laadin…</div>');let j={convos:[]};try{j=await (await fetch('api.php?a=convos',{cache:'no-store'})).json()}catch(e){}const b=$('#ovb');if(!b)return;
-  b.innerHTML=(j.convos||[]).length?j.convos.map(c=>`<button class="lrow" data-cv="${c.id}"><div class="ico">${esc(c.cefr||'💬')}</div><div class="grow"><b>${dstr(c.created)} · ${esc(c.scenario||'Vaba vestlus')}</b><div class="sm mut">${esc(c.summary)}</div></div><span class="mut">›</span></button>`).join(''):'<div class="card flat mut">Siia ilmuvad sinu vestlused AI-sõbraga koos raportiga. Raport tekib, kui vestluses on vähemalt 3 sinu repliiki.</div>';
+async function showHistory(){overlay('💬 Vestlused AI-ga','<div class="mut">Laadin…</div>');let j={convos:[]};try{j=await (await fetch('api.php?a=convos',{cache:'no-store'})).json()}catch(e){}const b=$('#ovb');if(!b)return;
+  b.innerHTML=(j.convos||[]).length?j.convos.map(c=>`<button class="lrow" data-cv="${c.id}"><div class="ico">${esc(c.cefr||'💬')}</div><div class="grow"><b>${dstr(c.created)} · ${esc(c.scenario||'Vaba vestlus')}</b><div class="sm mut">${esc(c.summary)}</div></div><span class="mut">›</span></button>`).join(''):'<div class="card flat mut">Siia ilmuvad sinu vestlused AI-ga koos kokkuvõttega. Kokkuvõte tekib, kui oled vestluses vähemalt 3 korda vastanud.</div>';
   $$('[data-cv]').forEach(x=>x.onclick=async()=>{let c=null;try{c=await (await fetch('api.php?a=convos&id='+x.dataset.cv,{cache:'no-store'})).json()}catch(e){}if(!c||c.error)return;const r=c.report||{};
     overlay(dstr(c.created)+' · '+esc(c.scenario||'Vaba vestlus'),`<div class="card hero"><div style="position:relative;z-index:1"><div class="cap">Kokkuvõte · ${esc(r.cefr||'')}</div><div style="margin-top:6px">${esc(r.summary_et||'')}</div></div></div>
      ${(r.corrections||[]).map(k=>`<div class="card flat" style="margin-bottom:10px"><div class="w bad" style="text-decoration:line-through">${esc(k.said)}</div><div style="color:var(--ok);font-weight:650;margin:4px 0">${esc(k.better)}</div><div class="sm mut">${esc(k.why_et||'')}</div></div>`).join('')}
      <div class="cap" style="margin:10px 0">Vestlus</div>${(c.turns||[]).map(m=>`<div class="bubble ${m.role==='user'?'you':'them'}" style="animation:none">${m.role==='user'?esc(m.content):enHtml(m.content)}</div>`).join('')}`);$('#sx').onclick=showHistory})}
-async function showErrs(){overlay('✍️ Minu vead','<div class="mut">Laadin…</div>');let j={errs:[]};try{j=await (await fetch('api.php?a=errs',{cache:'no-store'})).json()}catch(e){}const b=$('#ovb');if(!b)return;const L=j.errs||[];
-  b.innerHTML=`<div class="mut sm" style="margin-bottom:12px">AI-sõber jätab meelde vead, mida sa vestlustes teed, ja harjutab neid sinuga uuesti. Siin saad neid ise korrata.</div>`+
-   (L.length?`<button class="btn" id="eq" style="margin-bottom:14px">Harjuta: paranda ${Math.min(10,L.length)} lauset</button>`+L.map(e=>`<div class="card flat" style="margin-bottom:10px"><div class="row"><div class="grow"><div class="w bad" style="text-decoration:line-through">${esc(e.said)}</div><div style="color:var(--ok);font-weight:650;margin:4px 0">${esc(e.better)}</div><div class="sm mut">${esc(e.why||'')}</div></div><button class="play" data-say="${esc(e.better)}" style="margin:0;padding:6px 10px">🔊</button><button class="x" data-eid="${e.id}">✕</button></div></div>`).join(''):'<div class="card flat mut">Vigu pole veel kogunenud. Räägi AI-sõbraga, siis ilmuvad parandused siia.</div>');
+async function showErrs(){overlay('✍️ Vestlustes tehtud vead','<div class="mut">Laadin…</div>');let j={errs:[]};try{j=await (await fetch('api.php?a=errs',{cache:'no-store'})).json()}catch(e){}const b=$('#ovb');if(!b)return;const L=j.errs||[];
+  b.innerHTML=`<div class="mut sm" style="margin-bottom:12px">${AIN()} jätab meelde vead, mida sa vestlustes teed, ja harjutab neid sinuga uuesti. Siin saad neid ise korrata.</div>`+
+   (L.length?`<button class="btn" id="eq" style="margin-bottom:14px">Korda: paranda ${nEt(Math.min(10,L.length),'lause','lauset')}</button>`+L.map(e=>`<div class="card flat" style="margin-bottom:10px"><div class="row"><div class="grow"><div class="w bad" style="text-decoration:line-through">${esc(e.said)}</div><div style="color:var(--ok);font-weight:650;margin:4px 0">${esc(e.better)}</div><div class="sm mut">${esc(e.why||'')}</div></div><button class="play" data-say="${esc(e.better)}" style="margin:0;padding:6px 10px">🔊</button><button class="x" data-eid="${e.id}">✕</button></div></div>`).join(''):'<div class="card flat mut">Vigu pole veel kogunenud. Pärast vestlust AI-ga ilmuvad parandused siia.</div>');
   $$('#ovb [data-say]').forEach(x=>x.onclick=()=>sayEn(x.dataset.say));$$('[data-eid]').forEach(x=>x.onclick=async()=>{await apiPost('errs',{id:+x.dataset.eid});showErrs()});
   const q=$('#eq');if(q)q.onclick=()=>errQuiz(shuffle(L).slice(0,10))}
-function errQuiz(L){let i=0,ok=0;const step=()=>{if(i>=L.length){addXP(ok*3);sfx.win();overlay('✍️ Minu vead',`<div class="done" style="margin-top:60px"><div class="big">${ok===L.length?'🏆':'💪'}</div><h1 style="margin:14px 0 6px">${ok}/${L.length} õigesti</h1><div class="mut">+${ok*3} XP</div></div><div style="margin-top:30px"><button class="btn" id="eqf">Valmis</button></div>`);$('#eqf').onclick=showErrs;$('#sx').onclick=showErrs;return}
+function errQuiz(L){let i=0,ok=0;const step=()=>{if(i>=L.length){addXP(ok*3);sfx.win();overlay('✍️ Vestlustes tehtud vead',`<div class="done" style="margin-top:60px"><div class="big">${ok===L.length?'🏆':'💪'}</div><h1 style="margin:14px 0 6px">${ok}/${L.length} õigesti</h1><div class="mut">+${ok*3} XP</div></div><div style="margin-top:30px"><button class="btn" id="eqf">Valmis</button></div>`);$('#eqf').onclick=showErrs;$('#sx').onclick=showErrs;return}
     const e=L[i];overlay(`Paranda lause · ${i+1}/${L.length}`,`<div class="kind"><span class="k">Sinu varasem viga</span></div><div class="en w bad" style="text-decoration:line-through;font-size:24px">${esc(e.said)}</div>
      <textarea class="ans" id="eta" placeholder="Kirjuta õigesti…" autocapitalize="sentences" autocomplete="off" spellcheck="false" style="margin-top:8px"></textarea><div id="efb" style="margin:14px 0"></div><button class="btn" id="eck">Kontrolli</button>`);$('#sx').onclick=showErrs;
     $('#eck').onclick=()=>{if($('#eck').dataset.n){i++;step();return}const r=score(e.better,[$('#eta').value],true),good=r.sc>=0.85;if(good){ok++;sfx.ok()}else sfx.bad();
@@ -203,7 +196,7 @@ let _vo='';
 function bestVoice(){const pick=_vo||S.set.enV;if(pick){const v=voices.find(v=>v.name===pick);if(v)return v}
   const want=S.set.enLang.toLowerCase(),pool=voices.filter(v=>v.lang.toLowerCase().replace('_','-')===want),all=pool.length?pool:voices;
   for(const re of [/premium/i,/enhanced/i,/natural/i,/neural/i,/siri/i,/google/i,/samantha|daniel|ava|zoe|serena|evan|aria|jenny|sonia|ryan|libby/i]){const v=all.find(v=>re.test(v.name));if(v)return v}return all[0]}
-const startFriend0=startFriend;window.startFriend=function(sc){_vo=S.set.frV||'__dev__';return startFriend0(sc)};
+const startFriend0=startFriend;window.startFriend=function(sc){_vo=S.set.frV||(EN_READY?'':'__dev__');return startFriend0(sc)};
 /* inglise neurohääl serverist (ette loodud laused); muu tekst ja vead → seadme hääl */
 const EN_MISS=new Set();
 function sayEnDev(t,rate){return new Promise(res=>{if(!('speechSynthesis' in window))return res(false);const tok=playTok;try{speechSynthesis.cancel()}catch(e){}
@@ -221,22 +214,24 @@ const closeOv0=closeOv;window.closeOv=function(){_vo='';closeOv0()};
 const vFlag=l=>({'en-us':'🇺🇸 Ameerika','en-gb':'🇬🇧 Briti','en-au':'🇦🇺 Austraalia','en-ie':'🇮🇪 Iiri','en-in':'🇮🇳 India','en-za':'🇿🇦 Lõuna-Aafrika','en-ca':'🇨🇦 Kanada','en-nz':'🇳🇿 Uus-Meremaa'})[l.toLowerCase().replace('_','-')]||l;
 const vQual=n=>/premium/i.test(n)?'Premium':/enhanced|natural|neural/i.test(n)?'Kvaliteetne':'';
 const STYLES=[['','Sõbralik (vaikimisi)'],['teacher','Õpetaja: selgitab ja annab harjutusi'],['funny','Humoorikas ja kerge'],['business','Asjalik ärikeel']];
-function voicesCard(){const ev=(ETV.find(x=>x[0]===S.set.etV)||ETV[0])[1];
-  return `<div class="card"><h3>Hääled ja AI-sõber</h3><div class="plan" style="padding:12px 0 8px"><div class="grow"><b>🇪🇪 ${esc(ev)}</b><div class="sm mut">Eesti hääl</div></div></div>
-   <div class="plan" style="padding:8px 0"><div class="grow"><b>${esc(S.set.enV||(EN_READY?'LondonSpeak neurohääl':'Seadme parim hääl'))}</b><div class="sm mut">Inglise hääl tundides</div></div></div>
-   <div class="plan" style="padding:8px 0 12px"><div class="grow"><b>${esc(S.set.frV||'Seadme parim hääl')}</b><div class="sm mut">AI-sõbra ${esc(S.set.friend)} hääl</div></div></div>
-   <button class="btn sec" data-act="voices">🎙️ Vali ja kuula hääli</button>
-   <label class="f">AI-sõbra iseloom</label><select id="frs">${STYLES.map(([v,l])=>`<option value="${v}" ${S.set.frStyle===v?'selected':''}>${l}</option>`).join('')}</select></div>`}
-document.addEventListener('change',e=>{if(e.target&&e.target.id==='frs'){S.set.frStyle=e.target.value;save();toast('✓ Iseloom salvestatud')}});
+function voicesCard(){const ev=(ETV.find(x=>x[0]===S.set.etV)||ETV[0])[1],dv=EN_READY?'LondonSpeaki hääl':'Seadme parim hääl',sel=(id,o,cur)=>`<select id="${id}">${o.map(([v,l])=>`<option value="${v}" ${String(v)===String(cur)?'selected':''}>${l}</option>`).join('')}</select>`,
+   r=(b,t)=>`<div class="plan" style="padding:8px 0;min-height:0"><div class="grow sm mut">${t}</div><b>${esc(b)}</b></div>`;
+  return `<div class="card"><h3>Hääled</h3>${r(ev,'Eesti hääl')}${r(S.set.enV||dv,'Inglise hääl tundides')}${r(S.set.frV||'Seadme parim hääl','Vestlus AI-ga')}
+   <button class="btn sec" data-act="voices" style="margin-top:10px">Vali ja kuula hääli</button>
+   <details class="fold" style="margin-top:10px"><summary><b>Kiirus ja aktsent</b></summary>
+   <label class="f">Eesti hääle kiirus</label>${sel('ets',[[0.8,'Aeglane'],[1,'Tavaline'],[1.2,'Kiire']],S.set.etSpeed)}
+   <label class="f">Inglise kõne kiirus</label>${sel('rate',[[0.75,'Aeglane'],[0.85,'Rahulik'],[0.95,'Tavaline'],[1.05,'Loomulik']],S.set.rate)}
+   <label class="f">Inglise aktsent (seadme hääled)</label>${sel('enl',[['en-US','🇺🇸 Ameerika'],['en-GB','🇬🇧 Briti']],S.set.enLang)}
+   <label class="f">Kuulamisrežiimi paus lausete vahel</label>${sel('hfp',[[0.7,'Lühike'],[1,'Tavaline'],[1.5,'Pikk']],S.set.hfPause)}</details></div>`}
 let vTab='et';
 function showVoices(){loadVoices();const en=[...voices].sort((a,b)=>(vQual(b.name)?1:0)-(vQual(a.name)?1:0)||a.lang.localeCompare(b.lang)||a.name.localeCompare(b.name));
   const row=(id,name,sub,on)=>`<div class="lrow" style="cursor:default;${on?'border-color:var(--acc);background:var(--accd)':''}"><button class="play" data-vp="${esc(id)}" style="margin:0;padding:9px 12px">▶</button><div class="grow"><b>${esc(name)}</b><div class="sm mut">${sub}</div></div><button class="go" data-vs="${esc(id)}">${on?'✓ Valitud':'Vali'}</button></div>`;
   let body='';
-  if(vTab==='et')body=ETV.map(([id,n,g])=>row(id,n,g+' · Neurokõne',S.set.etV===id)).join('');
-  else{const cur=vTab==='en'?S.set.enV:S.set.frV;body=row('',vTab==='en'&&EN_READY?'LondonSpeak neurohääl':'Seadme parim hääl',vTab==='en'&&EN_READY?'🇺🇸 Ameerika · kõlab igas seadmes ühtemoodi · soovitatav':vTab==='en'?'Neurohääl on valmimisel – seni loeb kõike üks ja sama seadme hääl':'Äpp valib sinu seadmest parima hääle',!cur)+(vTab==='en'?'<div class="cap" style="margin:14px 0 8px">Sinu seadme hääled</div>':'')+
+  if(vTab==='et')body=ETV.map(([id,n,g])=>row(id,n,g,S.set.etV===id)).join('');
+  else{const cur=vTab==='en'?S.set.enV:S.set.frV;body=row('',vTab==='en'&&EN_READY?'LondonSpeaki hääl':'Seadme parim hääl',vTab==='en'&&EN_READY?'🇺🇸 Ameerika · kõlab igas seadmes ühtemoodi · soovitatav':'Äpp valib sinu seadmest parima hääle',!cur)+(vTab==='en'?'<div class="cap" style="margin:14px 0 8px">Sinu seadme hääled</div>':'')+
     (en.length?en.map(v=>row(v.name,v.name,vFlag(v.lang)+(vQual(v.name)?' · '+vQual(v.name):''),cur===v.name)).join(''):'<div class="card flat mut">Selles seadmes ei leitud inglise hääli.</div>')+
     `<div class="tipbox">${isIOS?'<b>Parem hääl iPhone’is:</b> Seaded → Hõlbustus → Kõnesisu → Hääled → English → laadi alla Premium-hääl (nt Ava või Zoe). Siis ilmub see siia.':'<b>Parem hääl:</b> Androidis Seaded → Kõnesüntees → Google → laadi alla inglise hääled. Arvutis on parimad Edge’i „Natural“ ja Chrome’i „Google“ hääled.'}</div>`}
-  overlay('🎙️ Hääled',`<div class="seg" style="margin-top:0">${[['et','Eesti'],['en','Inglise'],['fr','AI-sõber']].map(([k,l])=>`<button data-vt="${k}" class="${vTab===k?'on':''}">${l}</button>`).join('')}</div>${body}`);
+  overlay('🎙️ Hääled',`<div class="seg" style="margin-top:0">${[['et','Eesti'],['en','Inglise'],['fr',AIN()]].map(([k,l])=>`<button data-vt="${k}" class="${vTab===k?'on':''}">${l}</button>`).join('')}</div>${body}`);
   $('#sx').onclick=()=>{stopAudio();closeOv();render()};$$('[data-vt]').forEach(b=>b.onclick=()=>{vTab=b.dataset.vt;showVoices()});
   $$('[data-vp]').forEach(b=>b.onclick=()=>{stopAudio();const id=b.dataset.vp;if(vTab==='et'){const o=S.set.etV;S.set.etV=id;sayEt('Tere! Mina olen sinu eesti keele hääl.');S.set.etV=o}
     else if(vTab==='en'&&!id){const o=S.set.enV;S.set.enV='';sayEn('Nice to meet you.').then(()=>0);S.set.enV=o}
@@ -245,7 +240,7 @@ function showVoices(){loadVoices();const en=[...voices].sort((a,b)=>(vQual(b.nam
 
 /* ---------- tegevused (delegeeritud) ---------- */
 document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if(!el)return;const a=el.dataset.act;sfx.tap();
-  if(a==='dict')showDict();else if(a==='voices')showVoices();else if(a==='hf')startHandsfree();else if(a==='friend')startFriend();else if(a==='snd'){talkSeg='snd';$('[data-t=talk]').click()}else if(a==='history')showHistory();else if(a==='errs')showErrs();else if(a==='stories')showStories();else if(a==='game')startGame();else if(a.startsWith('story:')){showStories().then(()=>openStory(a.slice(6)))}else if(a.startsWith('unit:'))startUnit(a.slice(5));else if(a==='push')pushSet(+$('#rh').value);
+  if(a==='dict')showDict();else if(a==='voices')showVoices();else if(a==='hf')startHandsfree();else if(a==='friend')startFriend();else if(a==='snd'){talkSeg='snd';$('[data-t=talk]').click()}else if(a==='history')showHistory();else if(a==='errs')showErrs();else if(a==='stories')showStories();else if(a==='game')startGame();else if(a.startsWith('story:')){showStories().then(()=>openStory(a.slice(6)))}else if(a.startsWith('unit:'))startUnit(a.slice(5));else if(a==='noguest'){localStorage.setItem('ls.noguest','1');render()}
   else if(a==='mkacc'){localStorage.removeItem('ls.guest');sessionStorage.setItem('ls.am','register');location.replace(location.pathname)}});
 
 /* ---------- käivitus ---------- */
@@ -259,8 +254,8 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if
   LS=USER.guest?'londonspeak.guest':'londonspeak.u'+USER.id;S=hydrate(JSON.parse(localStorage.getItem(LS)||'null'));applyTheme();
   bdInit();
   try{await loadContent()}catch(e){$('#app').innerHTML='<div class="card" style="margin-top:40px">Sisu laadimine ebaõnnestus. Kontrolli ühendust ja proovi uuesti.<br><button class="btn" style="margin-top:16px" onclick="location.reload()">Proovi uuesti</button></div>';return}
-  for(const f of ['glossary2','glossary3'])try{Object.assign(G,await (await fetch(f+'.json?v=26')).json())}catch(e){}
-  fetch('stories.json?v=26').then(r=>r.json()).then(j=>{STORIES=j;if(tab==='home'&&sesClosed()&&S.onb)render()}).catch(()=>{});
+  for(const f of ['glossary2','glossary3'])try{Object.assign(G,await (await fetch(f+'.json?v=27')).json())}catch(e){}
+  fetch('stories.json?v=27').then(r=>r.json()).then(j=>{STORIES=j;if(tab==='home'&&sesClosed()&&S.onb)render()}).catch(()=>{});
   regMy();if(!USER.guest){await pull();const g=localStorage.getItem('londonspeak.guest');
     if(g&&!S.updatedAt){try{S=hydrate(JSON.parse(g));regMy();save();localStorage.removeItem('londonspeak.guest');setTimeout(()=>toast('✓ Külalisena tehtud edenemine on nüüd sinu kontol',3500),600)}catch(e){}}}
   applyTheme();render();if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});

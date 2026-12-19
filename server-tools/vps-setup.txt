@@ -1,0 +1,117 @@
+#!/usr/bin/env bash
+# LondonSpeak: inglise neurohääle (Kokoro) teenus VPS-is.
+# Käivitus VPS-is root-õigustes:  curl -fsSL https://snb.ee/londonspeak/vps-setup.txt | sudo bash
+# Paigaldab kausta /opt/londonspeak-tts väikese veebiteenuse, mis teeb tekstist kõne.
+# Teenust saab kasutada ainult LondonSpeaki majutuse IP-aadressilt.
+set -euo pipefail
+ALLOW_IP="198.54.125.115"
+DIR=/opt/londonspeak-tts
+REL=https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0
+
+if [ "$(id -u)" != "0" ]; then echo "Käivita root-õigustes (sudo)."; exit 1; fi
+echo "== 1/5 Paketid"
+if command -v apt-get >/dev/null 2>&1; then
+  export DEBIAN_FRONTEND=noninteractive
+  apt-get update -y >/dev/null && apt-get install -y python3 python3-venv python3-pip curl >/dev/null
+elif command -v dnf >/dev/null 2>&1; then dnf install -y python3 python3-pip curl >/dev/null
+elif command -v yum >/dev/null 2>&1; then yum install -y python3 python3-pip curl >/dev/null
+fi
+PYV=$(python3 -c 'import sys;print(sys.version_info[0]*100+sys.version_info[1])')
+if [ "$PYV" -lt 310 ]; then echo "VIGA: vaja on Python 3.10 või uuemat (siin on $(python3 -V)). Ütle see Claude'ile."; exit 1; fi
+
+echo "== 2/5 Keskkond ja teegid (võtab mõne minuti)"
+mkdir -p "$DIR/cache"; cd "$DIR"
+[ -d venv ] || python3 -m venv venv
+./venv/bin/pip install -q --upgrade pip
+./venv/bin/pip install -q kokoro-onnx flask waitress numpy
+
+echo "== 3/5 Häälemudel (umbes 350 MB)"
+[ -s kokoro-v1.0.onnx ] || curl -fL --progress-bar -o kokoro-v1.0.onnx "$REL/kokoro-v1.0.onnx"
+[ -s voices-v1.0.bin ]  || curl -fL --progress-bar -o voices-v1.0.bin  "$REL/voices-v1.0.bin"
+
+cat > server.py <<'PY'
+import hashlib, os, threading, wave
+import numpy as np
+from flask import Flask, request, Response, abort
+from kokoro_onnx import Kokoro
+
+D = os.path.dirname(os.path.abspath(__file__))
+ALLOW = {x for x in os.environ.get('ALLOW_IP', '').split(',') if x} | {'127.0.0.1', '::1'}
+VOICES = {'af_heart', 'af_bella', 'am_michael', 'bf_emma', 'bm_george'}
+k = Kokoro(os.path.join(D, 'kokoro-v1.0.onnx'), os.path.join(D, 'voices-v1.0.bin'))
+lock = threading.Lock()
+app = Flask(__name__)
+
+@app.get('/health')
+def health():
+    return 'ok'
+
+@app.get('/tts')
+def tts():
+    if request.remote_addr not in ALLOW:
+        abort(403)
+    t = (request.args.get('t') or '').strip()
+    v = request.args.get('v') or 'af_heart'
+    if not t or len(t) > 600 or v not in VOICES:
+        abort(400)
+    f = os.path.join(D, 'cache', hashlib.sha256((v + '|' + t).encode('utf-8')).hexdigest() + '.wav')
+    if not os.path.isfile(f):
+        with lock:
+            s, sr = k.create(t, voice=v, speed=1.0, lang='en-gb' if v[0] == 'b' else 'en-us')
+            tmp = f + '.tmp'
+            with wave.open(tmp, 'wb') as w:
+                w.setnchannels(1); w.setsampwidth(2); w.setframerate(sr)
+                w.writeframes((np.clip(s, -1, 1) * 32767).astype('int16').tobytes())
+            os.replace(tmp, f)
+    with open(f, 'rb') as fh:
+        return Response(fh.read(), mimetype='audio/wav')
+
+if __name__ == '__main__':
+    from waitress import serve
+    serve(app, host='0.0.0.0', port=int(os.environ.get('PORT', '8080')), threads=4)
+PY
+
+echo "== 4/5 Teenus"
+PORT=8080
+if ! (command -v ss >/dev/null 2>&1 && ss -ltn 2>/dev/null | grep -q ':80 '); then PORT=80; fi
+cat > /etc/systemd/system/londonspeak-tts.service <<UNIT
+[Unit]
+Description=LondonSpeak TTS (Kokoro)
+After=network.target
+[Service]
+WorkingDirectory=$DIR
+Environment=ALLOW_IP=$ALLOW_IP
+Environment=PORT=$PORT
+ExecStart=$DIR/venv/bin/python $DIR/server.py
+Restart=always
+RestartSec=5
+[Install]
+WantedBy=multi-user.target
+UNIT
+systemctl daemon-reload
+systemctl enable --now londonspeak-tts >/dev/null 2>&1
+systemctl restart londonspeak-tts
+if command -v ufw >/dev/null 2>&1 && ufw status 2>/dev/null | grep -q "Status: active"; then
+  ufw allow from "$ALLOW_IP" to any port "$PORT" proto tcp >/dev/null
+fi
+
+echo "== 5/5 Proov (esimene lause võtab kuni minuti)"
+OK=0
+for i in $(seq 1 40); do
+  if curl -fs -m 5 "http://127.0.0.1:$PORT/health" >/dev/null 2>&1; then OK=1; break; fi
+  sleep 3
+done
+if [ "$OK" = "1" ]; then
+  T0=$(date +%s)
+  SIZE=$(curl -fs -m 120 "http://127.0.0.1:$PORT/tts?t=Hello%2C%20this%20is%20your%20English%20voice." | wc -c)
+  T1=$(date +%s)
+  IP=$(curl -fs -m 8 https://api.ipify.org || hostname -I | awk '{print $1}')
+  echo
+  echo "=============================================="
+  echo " VALMIS. Kirjuta Claude'ile täpselt see rida:"
+  echo " VPS $IP PORT $PORT (proov: $SIZE baiti, $((T1-T0)) s)"
+  echo "=============================================="
+else
+  echo "VIGA: teenus ei käivitunud. Saada Claude'ile selle käsu väljund:"
+  echo "  journalctl -u londonspeak-tts -n 30 --no-pager"
+fi

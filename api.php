@@ -128,7 +128,7 @@ case 'health':
 case 'me':
     $u = $uid ? userRow($uid) : null;
     if ($u && random_int(1, 10) === 1) q('UPDATE users SET last_seen = ? WHERE id = ?', [time(), $uid]);
-    out(['user' => $u ? pub($u) : null, 'csrf' => $csrf, 'ai' => $hasKey && ($uid || !empty($CFG['ai_guests'])), 'en' => is_file("$PRIV/tts-en/.done")]);
+    out(['user' => $u ? pub($u) : null, 'csrf' => $csrf, 'ai' => $hasKey && ($uid || !empty($CFG['ai_guests'])), 'en' => is_file("$PRIV/tts-en/.done") || !empty($CFG['tts_url'])]);
 
 case 'register': {
     if (!$isPost) out(['error' => 'POST'], 405);
@@ -244,7 +244,17 @@ case 'tts': { // lubatud ka külalisele
     if ($t === '' || mb_strlen($t) > 400) out(['error' => 'bad text'], 400);
     if ($v === 'en') { // inglise neurohääl (Piper), ette valmis loodud failid
         $f = "$PRIV/tts-en/" . hash('sha256', $t) . '.wav';
-        if (!is_file($f)) out(['error' => 'not generated'], 404);
+        if (!is_file($f) || filesize($f) < 1000) { // puudub → küsi hääleteenuselt (VPS, Kokoro), kui see on seadistatud
+            $tu = (string)($CFG['tts_url'] ?? '');
+            if ($tu === '') out(['error' => 'not generated'], 404);
+            rl('ttsen:' . ($uid ?: ip()), $uid ? 1500 : 300, 86400);
+            $ch = curl_init($tu . '?v=' . rawurlencode((string)($CFG['tts_voice'] ?? 'af_heart')) . '&t=' . rawurlencode($t));
+            curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 25, CURLOPT_CONNECTTIMEOUT => 5, CURLOPT_HTTPHEADER => empty($CFG['tts_host']) ? [] : ['Host: ' . $CFG['tts_host']]]);
+            $wav = curl_exec($ch); $code = curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
+            if ($code !== 200 || !is_string($wav) || strlen($wav) < 1000 || substr($wav, 0, 4) !== 'RIFF') out(['error' => 'tts failed'], 502);
+            if (!is_dir("$PRIV/tts-en")) mkdir("$PRIV/tts-en", 0700, true);
+            file_put_contents("$f.tmp", $wav); rename("$f.tmp", $f);
+        }
         header('Content-Type: audio/wav'); header('Content-Length: ' . filesize($f));
         header('Cache-Control: private, max-age=31536000, immutable');
         readfile($f);

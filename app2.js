@@ -5,7 +5,7 @@ function startHandsfree(){const learned=Object.keys(S.cards).filter(k=>ITEM[k]).
   $('#ses').classList.remove('hide');document.body.style.overflow='hidden';
   const exit=()=>{tok++;today().sec=(today().sec||0)+Math.round((Date.now()-t0)/1000);save();stopAudio();$('#ses').classList.add('hide');$('#ses').innerHTML='';document.body.style.overflow='';render()};
   const draw=(it,ph)=>{$('#ses').innerHTML=`<div class="hd"><button class="x" id="sx">✕</button><div class="prog"><i style="width:${i/ids.length*100}%"></i></div><span class="pill">${i+1}/${ids.length}</span></div>
-   <div class="stage" style="text-align:center"><div class="kind" style="justify-content:center"><span class="k">🎧 Kuulamisrežiim</span></div><div class="et" style="font-size:22px;margin-bottom:24px">${esc(it.et)}</div>
+   <div class="stage" style="text-align:center"><div class="kind" style="justify-content:center"><span class="k">Kuulamisrežiim</span></div><div class="et" style="font-size:22px;margin-bottom:24px">${esc(it.et)}</div>
    <div class="hf" style="opacity:${ph>=2?1:.08};transition:opacity .4s">${esc(it.en)}</div><div class="mut" style="margin-top:26px;font-weight:700">${['Kuula…','Ütle ise inglise keeles!','Kuula ja korda…','Veel kord…'][ph]}</div></div>
    <div class="ctrl"><div class="grid3"><button class="btn sec" id="hp">⏮</button><button class="btn" id="hpp">${paused?'▶':'⏸'}</button><button class="btn sec" id="hn">⏭</button></div></div>`;
    $('#sx').onclick=exit;$('#hp').onclick=()=>{i=Math.max(0,i-1);run()};$('#hn').onclick=()=>{i++;run()};$('#hpp').onclick=()=>{paused=!paused;if(paused){tok++;stopAudio();draw(it,ph)}else run()}};
@@ -24,12 +24,12 @@ function startDialog(did){const d=C.dialogs.find(x=>x.id===did);let i=0,log='',o
   const drawD=ctrl=>{$('#ses').innerHTML=`<div class="hd"><button class="x" id="sx">✕</button><div class="prog"><i style="width:${i/d.turns.length*100}%"></i></div><span class="pill">${esc(d.title)}</span></div>
    <div class="stage" id="dst" style="justify-content:flex-end">${log}</div><div class="ctrl">${ctrl}</div>`;$('#sx').onclick=exit;const st=$('#dst');st.scrollTop=st.scrollHeight};
   const turn=async()=>{if(i>=d.turns.length){S.cards['dlg:'+d.id]={done:Date.now(),due:9e15};today().talk++;addXP(10);sfx.win();
-      drawD(`<div style="text-align:center;margin-bottom:14px"><div style="font-size:48px">🎉</div><b>Dialoog läbitud</b><div class="sm mut">${tot?Math.round(ok/tot*100)+'% täpsus':''}</div></div><button class="btn" id="fin">Valmis</button>`);$('#fin').onclick=exit;return}
+      drawD(`<div style="text-align:center;margin-bottom:14px"><div style="font-size:48px">🎉</div><b>Dialoog läbitud</b><div class="sm mut">${tot?ok+' / '+tot+' lauset ise õigesti':''}</div></div><button class="btn" id="fin">Valmis</button>`);$('#fin').onclick=exit;return}
     const t=d.turns[i];
     if(t.who==='them'){log+=`<div class="bubble them">${enHtml(t.en)}<div class="t">${esc(t.et)}</div></div>`;drawD(`<div class="mut sm" style="text-align:center;padding:30px 0">🔊 Kuula…</div>`);await sayEn(t.en);i++;turn();return}
     const sp=canSpeak();
-    drawD(`<div class="et" style="text-align:center;margin-bottom:10px">Ütle: <b style="color:var(--tx)">${esc(t.et)}</b></div>`+(sp?`<div class="heard" id="hd"></div><div class="score" id="sc"></div><button class="mic" id="mic">${MIC}</button>`:`<input id="dt" placeholder="Kirjuta inglise keeles…" style="margin-bottom:10px"><button class="btn" id="dk" style="margin-bottom:10px">Saada</button>`)+`<div class="two"><button class="btn ghost" id="hint">💡 Vihje</button><button class="btn ghost" id="skip">Jäta vahele</button></div>`);
-    $('#hint').onclick=()=>{toast(esc(t.en),4000);sayEn(t.en)};$('#skip').onclick=()=>{log+=`<div class="bubble you">${esc(t.en)}</div>`;i++;turn()};
+    drawD(`<div class="et" style="text-align:center;margin-bottom:10px">Ütle: <b style="color:var(--tx)">${esc(t.et)}</b></div>`+(sp?`<div class="heard" id="hd"></div><div class="score" id="sc"></div><button class="mic" id="mic">${MIC}</button>`:`<input id="dt" placeholder="Kirjuta inglise keeles…" style="margin-bottom:10px"><button class="btn" id="dk" style="margin-bottom:10px">Saada</button>`)+`<div class="sm" id="hn5" style="text-align:center;min-height:20px;margin:6px 0;color:var(--tipc)"></div><div class="two"><button class="btn ghost" id="hint">💡 Vihje</button><button class="btn ghost" id="skip">Näita vastust (loeb veaks)</button></div>`);
+    $('#hint').onclick=()=>{$('#hn5').textContent=t.en;sayEn(t.en)};$('#skip').onclick=()=>{tot++;log+=`<div class="bubble you">${esc(t.en)}</div>`;i++;turn()};
     const accept=async r=>{tot++;sk('speak',r.sc);if(r.sc>=0.75){ok++;sfx.ok();addXP(5);await sleep(500);log+=`<div class="bubble you">${esc(r.said)}${r.sc<0.95?`<div class="fix">✓ ${esc(t.en)}</div>`:''}</div>`;i++;turn()}else{sfx.bad();addXP(1);sayEn(t.en,0.85)}};
     if(sp)$('#mic').onclick=async()=>{const r=await doMic(t.en);if(r)accept(r)};
     else $('#dk').onclick=()=>{const v=$('#dt').value.trim();if(v)accept(score(t.en,[v],true))}};
@@ -49,7 +49,7 @@ function startChat(scenario){let hist=[],busy=false,log='';const t0=Date.now();$
      const alts=await listen(t=>{const h=$('#hdc');if(h)h.textContent=t});const m=$('#micc');if(m)m.classList.remove('rec');if(alts&&alts[0])send(alts[0])}};
   const send=async text=>{if(busy)return;busy=true;if(text){hist.push({role:'user',text});log+=`<div class="bubble you" id="u${hist.length}">${esc(text)}</div>`}draw(null,true);
     try{const r=await apiPost('chat',{scenario,level:S.level,history:hist});const j=await r.json();
-      if(j.error==='no_key'){log+=`<div class="bubble them">AI vestlus vajab Anthropicu API võtit (serveris fail londonspeak-private/config.php). Seni kasuta rollimänge – need töötavad täielikult.</div>`;draw();busy=false;return}
+      if(j.error==='no_key'){log+=`<div class="bubble them">AI vestlus vajab Anthropicu API võtit (serveris fail londonspeak-private/config.php). Seni kasuta dialooge – need töötavad täielikult.</div>`;draw();busy=false;return}
       if(j.error){log+=`<div class="bubble them">Ühendus katkes – proovi uuesti.</div>`;draw();busy=false;return}
       if(j.correction&&text)log=log.replace(new RegExp(`(<div class="bubble you" id="u${hist.length}">[\\s\\S]*?)</div>$`),`$1<div class="fix">✓ <b>Parem:</b> ${esc(j.correction)}${j.tip_et?'<br><span class="mut">'+esc(j.tip_et)+'</span>':''}</div></div>`);
       if(text){addXP(j.correction?4:8);S.sk.chat=(S.sk.chat||0)+1;if(!today().talk)today().talk=1}
@@ -66,7 +66,7 @@ function startSound(sid){const s=C.sounds.find(x=>x.id===sid);const items=[...s.
     const it=items[i],target=it.pair?it.pair[0]:it.sent,sp=!!SR&&!S.set.noMic;
     $('#ses').innerHTML=`<div class="hd"><button class="x" id="sx">✕</button><div class="prog"><i style="width:${i/items.length*100}%"></i></div><span class="pill">${esc(s.title)}</span></div>
     <div class="stage">${i===0?`<div class="tipbox" style="margin:0 0 20px">💡 ${esc(s.tip)}</div>`:''}
-     ${it.pair?`<div class="kind"><span class="k">Minimaalpaar</span></div><div class="pairs"><button id="a">${esc(it.pair[0])}</button><button id="b" style="color:var(--mut)">${esc(it.pair[1])}</button></div><div class="mut">Puuduta sõnu, et vahet kuulda. Ütle <b style="color:var(--tx)">${esc(it.pair[0])}</b>.</div>`
+     ${it.pair?`<div class="kind"><span class="k">Sõnapaar</span></div><div class="pairs"><button id="a">${esc(it.pair[0])}</button><button id="b" style="color:var(--mut)">${esc(it.pair[1])}</button></div><div class="mut">Puuduta sõnu, et vahet kuulda. Ütle <b style="color:var(--tx)">${esc(it.pair[0])}</b>.</div>`
       :`<div class="kind"><span class="k">Lause</span></div><div class="en">${enHtml(it.sent)}</div><button class="play" id="a">🔊 Kuula</button><button class="play" id="sl">🐢 Aeglaselt</button>`}</div>
     <div class="ctrl">${sp?`<div class="heard" id="hd"></div><div class="score" id="sc"></div><button class="mic" id="mic">${MIC}</button>`:''}<button class="btn sec" id="nx">Edasi</button></div>`;
     $('#sx').onclick=exit;$('#a').onclick=()=>sayEn(target);if($('#b'))$('#b').onclick=()=>sayEn(it.pair[1]);if($('#sl'))$('#sl').onclick=()=>sayEn(target,0.6);
