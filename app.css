@@ -416,3 +416,10 @@ html[data-theme=light] .card:not(.hero),html[data-theme=light] .tile{box-shadow:
 .pl-sk{display:flex;align-items:center;gap:12px;padding:10px 0}.pl-skh{display:flex;justify-content:space-between;font-size:14.5px;margin-bottom:6px}.pl-skh span{color:var(--mut);font-variant-numeric:tabular-nums}
 .pl-bar{height:8px;border-radius:8px;background:var(--track);overflow:hidden}.pl-bar i{display:block;height:100%;border-radius:8px;background:var(--acc);transition:width .6s var(--ease)}
 @media(max-width:380px){.pl-res{flex-direction:column;align-items:flex-start}}
+/* „Korda aeglaselt“ – ilmub pärast iga ingliskeelset juttu */
+.slow9{position:fixed;right:max(12px,var(--safer));top:calc(var(--safet) + 62px);z-index:70;display:none;align-items:center;gap:7px;padding:8px 14px 8px 12px;border-radius:999px;font-size:13.5px;font-weight:700;background:var(--card);color:var(--tx);border:1px solid var(--line2);box-shadow:0 10px 24px -12px rgba(0,0,0,.7)}
+.slow9:before{content:"";width:16px;height:16px;border-radius:50%;border:2px solid var(--acc);border-right-color:transparent;transform:rotate(-45deg)}
+.slow9.on{display:inline-flex}.slow9.act{border-color:var(--acc);color:var(--acc)}.slow9:active{transform:scale(.96)}
+@media print{.slow9{display:none!important}}
+.lang30 .slow9{position:static;box-shadow:none;padding:7px 12px 7px 10px;font-size:13px;flex:none}.lang30{flex-wrap:wrap}
+.slow9.ov{top:calc(var(--safet) + 16px)}

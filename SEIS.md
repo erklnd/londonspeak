@@ -84,3 +84,8 @@
 ## v33 (2026-12-20)
 - Uus tasemetest sisseelamisel (place.js): 5 sõnavara + 3 kuulamist + 3 tõlkimist + 2 hääldust (kui mikrofon töötab), kohandub; tulemuseleht taseme, CEFR-skaala ja oskuste ribadega; S.place. Vana 12 küsimusega test asendatud. e2e 322. Live v33, varukoopia …-20261220-v32.
 - Mikrofon tundides ei tööta omaniku iPhone-i brauseris seni, kuni VPS-is pole käivitatud vps-stt.txt (stt:false).
+
+## v34 (2026-12-20)
+- „Korda aeglaselt": pärast iga ingliskeelset juttu ilmub nupp, mis kordab viimast juttu aeglaselt (tunnid, testid, tasemetest, sõnastik, hääldus; vestluses Miaga kogu vastus, nupp on olekureal). Lugudes on oma „Aeglaselt" nupp. app5.js sayEn ümbris + slow9.
+- Testid: Eesti TTS (TartuNLP) oli 20.12 aeglane (~12 s) ja ummistas testiserveri; jooksuta testid `https_proxy=http://127.0.0.1:9 python3 tests/e2e.py`, siis TTS kukub kohe läbi. e2e 326.
+- Live v34, varukoopia …-20261220-v33.

@@ -231,3 +231,13 @@ function translation30(target,value){
   const entered=can7(value);
   return (translations30[target]||[]).some(a=>can7(a)===entered)?value:target;
 }
+/* igal pool: viimati kõlanud ingliskeelset juttu saab ühe puudutusega aeglaselt korrata (tunnid, testid, vestlus, lood, dialoogid) */
+let list9=[],end9=0,re9=false,slowT9=0;const sayEn9=sayEn;
+function slow9(){if($('#sts')){const o=$('#slow9');o&&o.classList.remove('on');return}let b=$('#slow9');const dock=$('.lang30');if(b&&dock&&b.parentNode!==dock){dock.appendChild(b)}else if(b&&!dock&&b.parentNode!==document.body)document.body.appendChild(b);if(!b){b=document.createElement('button');b.id='slow9';b.className='slow9';b.type='button';b.textContent='Korda aeglaselt';(dock||document.body).appendChild(b);
+    b.onclick=async e=>{e.stopPropagation();const l=list9.slice();if(!l.length)return;clearTimeout(slowT9);re9=true;b.classList.add('act');stopAudio();try{for(const x of l){if(!(await sayEn9(x,.6)))break}}finally{re9=false;b.classList.remove('act');slow9()}}}
+  b.classList.add('on');clearTimeout(slowT9);slowT9=setTimeout(()=>b.classList.remove('on'),25000)}
+sayEn=function(t,rate){const s=String(t||'').trim();if(s&&!re9){if($('#hdc')&&Date.now()-end9<1500&&list9.length<8)list9.push(s);else list9=[s];end9=Date.now()+6e4;slow9()}
+  const p=sayEn9(t,rate);if(s&&!re9)p.then(()=>{end9=Date.now()});return p};
+/* vaate vahetumisel (vestlus avaneb, tund sulgub, teine vaheleht) vana nupp ei jää ette */
+let ctx9='';setInterval(()=>{const b=$('#slow9');if(!b)return;const c=($('.lang30')?'chat':$('#sts')?'story':$('#ovb')?'ov':$('#ses')&&!$('#ses').classList.contains('hide')?'ses':'app');
+  if(c!==ctx9){if(ctx9)b.classList.remove('on');ctx9=c}b.classList.toggle('ov',c==='ov');const d=$('.lang30');if(d&&b.parentNode!==d)d.appendChild(b);else if(!d&&b.parentNode!==document.body)document.body.appendChild(b)},400);

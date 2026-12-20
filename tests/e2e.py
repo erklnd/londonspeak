@@ -123,7 +123,10 @@ with sync_playwright() as p:
             pg.evaluate("(()=>{const w=document.querySelector('#gw').dataset.w;[...document.querySelectorAll('#ses .choice')].find(b=>b.textContent===G[w]).click()})()");time.sleep(.35)
         pg.wait_for_selector('#gfin',timeout=8000);chk(pg.evaluate("S.gbest")>=2,'sõnasprint');pg.screenshot(path=f'{SH}/{name}-game.png');pg.click('#gfin')
         pg.click('[data-act=dict]');pg.fill('#dq','coffee');pg.wait_for_selector('#dres [data-add]');pg.locator('#dres [data-add]').first.click();chk(pg.evaluate("S.myw.some(w=>w.en==='coffee')"),'sõnastikust lisatud')
-        pg.fill('#dq','');pg.fill('#pk','mehaanikainsener');pg.click('#pkb');pg.wait_for_selector('#pka',timeout=8000);pg.click('#pka');chk(pg.evaluate("S.myw.some(w=>w.en==='torque wrench')"),'erialasõnad lisatud')
+        pg.fill('#dq','');pg.fill('#pk','mehaanikainsener');pg.click('#pkb')
+        try: pg.wait_for_selector('#pka',timeout=8000)
+        except Exception: t0=time.time();print('DIRECT:',pg.evaluate("Promise.race([apiPost('pack',{topic:'x',level:'A1'}).then(r=>r.status+' '+r.statusText).catch(e=>'ERR '+e),new Promise(r=>setTimeout(()=>r('timeout20'),20000))])"),round(time.time()-t0,1),pg.evaluate("performance.getEntriesByType('resource').filter(e=>!e.responseEnd).map(e=>e.name.slice(-60)).join(' ; ')"));print('PKR:',pg.inner_text('#pkr')[:200],'| slow9 parent:',pg.evaluate("(document.querySelector('#slow9')||{}).parentNode?.className"));pg.screenshot(path=f'{SH}/{name}-pkfail.png');raise
+        pg.click('#pka');chk(pg.evaluate("S.myw.some(w=>w.en==='torque wrench')"),'erialasõnad lisatud')
         pg.fill('#dq','serendipity');pg.click('#dai');pg.wait_for_function("document.querySelector('#dres').textContent.includes('õnnelik juhus')");pg.screenshot(path=f'{SH}/{name}-dict.png');pg.click('#sx')
         k=pg.evaluate("fetch('api.php?a=push_key').then(r=>r.json())");chk(len(k['key'])==87,'vapid võti')
         r=pg.evaluate("apiPost('push_sub',{endpoint:'https://fcm.googleapis.com/fcm/send/test',hour:18,tz:120}).then(r=>r.json())");chk(r.get('ok'),'push sub')
@@ -171,6 +174,7 @@ with sync_playwright() as p:
         r=pg.evaluate("(async()=>{const o=JSON.parse(JSON.stringify(S));o.updatedAt=Date.now()+99999;o.srv=1;return (await apiPost('state',o)).status})()");chk(r==409,'vananenud seis ei kirjuta serverit üle')
         pg.click('[data-t=home]');pg.evaluate("openSes('Kirjaviga',[{t:'type',id:'a1-01:1'}])");pg.wait_for_selector('#ta');pg.fill('#ta','Nice to meat you');pg.click('#ck');pg.wait_for_selector('.sheet.ok h3')
         chk(pg.inner_text('.sheet h3')=='Peaaegu – kirjaviga' and pg.locator('.sheet .w.bad').count()==1,'kirjaviga: Peaaegu, vale sõna märgitud');pg.screenshot(path=f'{SH}/{name}-typo.png')
+        chk(pg.evaluate("document.querySelector('#slow9').classList.contains('on')&&list9[0]==='Nice to meet you.'"),'Korda aeglaselt ilmub pärast inglise juttu');pg.click('#slow9');time.sleep(.3);chk(pg.evaluate("list9.length")==1,'aeglane kordus ei muuda korratavat juttu')
         pg.reload();pg.wait_for_selector('.top');pg.evaluate("openSes('Vale',[{t:'type',id:'a1-01:1'}])");pg.wait_for_selector('#ta');pg.fill('#ta','Good morning');pg.click('#ck');pg.wait_for_selector('.sheet.bad');chk(True,'vale vastus jääb valeks')
         # demo algab iga külastusega algusest; sama vahelehe värskendus jätkab
         c3=b.new_context(viewport=vp,is_mobile=mob,has_touch=mob,bypass_csp=True);p3=c3.new_page();p3.add_init_script(STUB);p3.goto(pg.url.split('?')[0]);p3.wait_for_selector('#guest');p3.click('#guest');p3.wait_for_function("typeof USER==='object'&&USER&&USER.guest")
