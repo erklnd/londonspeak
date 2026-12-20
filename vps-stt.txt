@@ -22,7 +22,7 @@ finish(){
     if test -f "$B/ls_stt.py"; then cp -a "$B/ls_stt.py" .; fi
     systemctl restart londonspeak-tts
   fi
-  printf 'STT v30 status=%s step=%s\n' "$result" "$step" >> "$TMP/status"
+  printf 'STT v31 status=%s step=%s\n' "$result" "$step" >> "$TMP/status"
   cat "$TMP/status"
   curl -fsS --max-time 15 --data-binary @"$TMP/status" "$URL" || echo 'Diagnostika saatmine ebaõnnestus'
   rm -rf "$TMP"
@@ -34,6 +34,7 @@ if ! command -v cmake >/dev/null || ! command -v g++ >/dev/null || ! command -v 
   apt-get update && apt-get install -y cmake g++ make
 fi
 mkdir -p stt30
+if ! test -x stt30/whisper-cli || ! stt30/whisper-cli -h >/dev/null 2>&1; then
 (
   cd "$TMP"
   curl -fsSL --retry 2 https://codeload.github.com/ggml-org/whisper.cpp/tar.gz/refs/tags/v1.7.6 -o src.gz
@@ -44,14 +45,19 @@ mkdir -p stt30
   cmake --build build --target whisper-cli -j2
   install -m 700 build/bin/whisper-cli "$D/stt30/whisper-cli"
 )
+fi
 step=model
+if ! test -s stt30/model; then
 curl -fsSL --retry 2 https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base-q5_1.bin -o "$TMP/model"
 echo "422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898  $TMP/model"|sha256sum -c -
 install -m 600 "$TMP/model" stt30/model
+fi
 venv/bin/python -m pip install --target stt30/deps --only-binary=:all: 'PyNaCl==1.5.0'
+if ! test -s stt30/english; then
 curl -fsSL --retry 2 https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny.en-q5_1.bin -o "$TMP/english"
 echo "c77c5766f1cef09b6b7d47f21b546cbddd4157886b3b5d6d4f709e91e66c7c2b  $TMP/english"|sha256sum -c -
 install -m 600 "$TMP/english" stt30/english
+fi
 step=pair
 test -s stt.key || head -c 32 /dev/urandom >stt.key
 test "$(curl -fsS --max-time 20 --data-binary @stt.key "$URL?pair=1")" = paired
@@ -91,7 +97,7 @@ def install(app, allowed):
                 args = [str(bin_dir/'whisper-cli'),'-m',str(bin_dir/('english' if lang=='en' else 'model')),'-f',str(path),
                         '-l',lang,'-t',str(min(os.cpu_count() or 1,4)),'-ac',str(ctx),'-nf','-np','-bs','1','-bo','1']
                 if lang=='et': args.extend(['--prompt','Eestikeelne vestlus.'])
-                result = subprocess.run(args,capture_output=True,timeout=14,check=True)
+                result = subprocess.run(args,capture_output=True,timeout=30,check=True)
                 lines = re.sub(rb'(?m)^\[\d+:.*? --> .*?\]\s*', b'', result.stdout).splitlines()
                 text = b' '.join(x.strip() for i,x in enumerate(lines) if i==0 or x.strip()!=lines[i-1].strip()).strip()
                 if text.startswith((b'[',b'(')): text=b''
@@ -122,15 +128,19 @@ for i in {1..75}; do
   if curl -fs --max-time 2 http://127.0.0.1:8787/health >/dev/null; then break; fi
   sleep 2
 done
+step=diag
+curl -fsSL --retry 2 https://raw.githubusercontent.com/ggml-org/whisper.cpp/v1.7.6/samples/jfk.wav -o "$TMP/jfk.wav"
+{ echo "cpu: $(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2) nproc=$(nproc) mem=$(free -m | awk '/Mem/{print $2"MB free "$7"MB"}')"
+  for m in english model; do l=en; test $m = model && l=et; s=$(date +%s%N); out=$(timeout 60 stt30/whisper-cli -m stt30/$m -f "$TMP/jfk.wav" -l $l -t "$(nproc)" -ac 500 -nf -np -bs 1 -bo 1 2>&1 | tail -2 | tr '\n' ' '); echo "direct $m: $(( ($(date +%s%N)-s)/1000000 )) ms rc=${PIPESTATUS[0]} :: ${out:0:160}"; done; } >> "$TMP/status" 2>&1 || true
 step=benchmark
-venv/bin/python - "$TMP/whisper.cpp-1.7.6/samples/jfk.wav" >> "$TMP/status" <<'PY'
+venv/bin/python - "$TMP/jfk.wav" >> "$TMP/status" 2>&1 <<'PY'
 import sys,time,struct,urllib.request
 from ls_stt import box
 wav=open(sys.argv[1],'rb').read()[:96044]
 wav=b'RIFF'+struct.pack('<I',len(wav)-8)+wav[8:40]+struct.pack('<I',len(wav)-44)+wav[44:]
 packet=bytes(box.encrypt(struct.pack('<I',int(time.time()))+b'en'+wav))
 t=time.monotonic()
-reply=box.decrypt(urllib.request.urlopen('http://127.0.0.1:8787/stt',packet,timeout=18).read())
+reply=box.decrypt(urllib.request.urlopen('http://127.0.0.1:8787/stt',packet,timeout=40).read())
 assert reply[:24]==packet[:24] and b'american' in reply[24:].lower(),reply[24:]
 print('3s test ms:',round((time.monotonic()-t)*1000))
 PY

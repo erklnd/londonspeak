@@ -112,3 +112,7 @@
 - coach.js + coach.css: eraldi režiim (kaart Räägi vaates ja avalehel). 29 teemat 6 kategoorias + oma teema + vaba vestlus; rollimängud. Iga lause tagasiside: Parandus / Loomulikum nii / kiitus; puudutus avab harjutuslehe (kuula, aeglaselt, ütle järele 3 katsega, salvesta kordamisse). Tõlge puudutusega, Kuula/Aeglaselt iga vastuse all, vihjed peidus kuni küsid, „Kuidas öelda?“ (api define). Häälvestlus lülitub ise sisse. Tulemus: põhiõppetund (takeaway), mis läks hästi, hinded 1–5, minutid/vastused/sõnad/inglise %, parandused harjutamiseks; S.coach.takes.
 - api.php: chat coach=1 → topic, natural, why_natural_et, praise_et; report → takeaway_et, strength_et, scores. Live päris AI-ga kontrollitud.
 - e2e 352. Live v40, varukoopia …-20261220-v39.
+
+## 2026-12-20 õhtu – VPS kõnetuvastus
+- Esimene vps-stt.txt jooks (16:52 UTC): ehitus, mudelid ja paardumine õnnestusid, kiiruskontroll (step=benchmark) kukkus, skript taastas server.py. Põhjus logis puudus.
+- vps-stt.txt v31: ei ehita/lae uuesti kui olemas, mõõdab whisper-cli otse (mõlemad mudelid) ja saadab vea logisse, ajapiir 30 s. vpslog.php tunneb ära „STT v3x status=0 step=ready“.
