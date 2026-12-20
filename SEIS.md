@@ -137,3 +137,7 @@
 - Diagnostika: av.js saadab telefoni heli-, mikrofoni-, skriptivead, nupuvajutused ja teated (sendBeacon) → api.php clog → ~/londonspeak-private/client.log (ilma CSRF-ita, 120/h IP kohta). Loe sealt, mis päris telefonis juhtub.
 - Häälte ettegenereerimise cron parandatud (enne käivitus valesti: bash -lc ilma jutumärkideta) → /usr/bin/python3 kokoro/gen_voices.py.
 - Portreed: AI Horde allalaadimine ja käivitamine majutusest blokeeris auto-mode (anonüümne võti tundus „credential“) – vaja omaniku otsest luba või Maci ~/Pictures/ai kausta.
+
+## v45 (2026-12-20)
+- Õpetajate näod: av.js joonistab 7 SVG-portreed ise (FACE9 + HAIR9 + faceSVG, ilma pildifailide ja välise teenuseta): pilgutavad, kõiguvad kergelt, suu liigub, kui õpetaja räägib (body.au-on; häälte vaates ainult kuulatava rida). Häälte vaates, vestluse päises, Räägi kaardil ja Vestlusstuudios.
+- e2e 352, course OK. Live v45, varukoopia …-20261220-v44.

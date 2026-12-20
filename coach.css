@@ -42,3 +42,18 @@
 .au-on #ses .hd .avatar.has9 img{animation:breathe9 2.4s ease-in-out infinite}
 @keyframes breathe9{0%,100%{transform:scale(1)}50%{transform:scale(1.045)}}
 @media(prefers-reduced-motion:reduce){.au-on #ses .hd .avatar.has9,.au-on #ses .hd .avatar.has9 img{animation:none}}
+/* joonistatud näod */
+.fcw{display:inline-block;overflow:hidden;border-radius:50%;flex:none;line-height:0}.fcw svg{width:100%;height:100%;display:block}
+.av9.fcw{width:64px;height:64px}.t9-big.fcw{width:96px;height:96px}.t9-r.fcw{width:78px;height:78px}
+.avatar.has9 .fcw{width:100%;height:100%}
+.fc9 .lid{transform-box:fill-box;transform-origin:50% 0;transform:scaleY(0);animation:blink9 5.2s infinite}
+.fcw:nth-child(odd) .fc9 .lid{animation-delay:-2.1s}
+@keyframes blink9{0%,94%,100%{transform:scaleY(0)}96.5%{transform:scaleY(1)}}
+.fc9 .hd9{transform-origin:100px 190px;animation:sway9 7s ease-in-out infinite}
+@keyframes sway9{0%,100%{transform:rotate(0) translateY(0)}50%{transform:rotate(-1.2deg) translateY(1px)}}
+.fc9 .in9{transform-box:fill-box;transform-origin:50% 0;transform:scaleY(.12)}
+.au-on #ses .hd .fc9 .in9,.au-on .t9-hero .fc9 .in9,.au-on .voicehero .fc9 .in9,.au-on .lrow.spk9 .fc9 .in9{animation:talk9b .9s infinite}
+@keyframes talk9b{0%{transform:scaleY(.2)}12%{transform:scaleY(1.1)}24%{transform:scaleY(.45)}38%{transform:scaleY(1.25)}50%{transform:scaleY(.3)}63%{transform:scaleY(.95)}76%{transform:scaleY(.15)}88%{transform:scaleY(.8)}100%{transform:scaleY(.2)}}
+.au-on #ses .hd .fc9 .mo9,.au-on .t9-hero .fc9 .mo9,.au-on .voicehero .fc9 .mo9,.au-on .lrow.spk9 .fc9 .mo9{animation:jaw9 .9s infinite}
+@keyframes jaw9{0%,50%,100%{transform:translateY(0)}25%,75%{transform:translateY(1.4px)}}
+@media(prefers-reduced-motion:reduce){.fc9 .hd9,.fc9 .lid{animation:none}}
