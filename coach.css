@@ -29,3 +29,4 @@
 .st9-corr{margin-bottom:10px}
 @media(max-width:360px){.st9-kpis{grid-template-columns:repeat(2,1fr)}}
 @media(prefers-reduced-motion:reduce){.st9-tp,.st9-entry{transition:none}}
+.pill .pi{width:15px;height:15px;margin-right:5px;vertical-align:-2px}.pfire .pi{color:#f2793c}.pxp .pi{color:var(--acc)}

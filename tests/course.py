@@ -46,12 +46,13 @@ with sync_playwright() as pw:
  pg.click('#sx')
  pg.evaluate("""()=>{window.AudioContext=class{constructor(){this.sampleRate=48000}async resume(){}async close(){}createMediaStreamSource(){return {connect(){},disconnect(){}}}createScriptProcessor(){return window.node30={connect(){},disconnect(){}}}};
  navigator.mediaDevices.getUserMedia=async()=>({getAudioTracks:()=>[{}],getTracks:()=>[{stop(){window.stopped=true}}]})}""")
+ pg.evaluate("S.set.chatLang='en'")
  pg.click('#fr');pg.wait_for_function("document.querySelector('#hdc').textContent==='Kuulan'",timeout=5000)
  shot('chat')
  pg.evaluate("""()=>{const f=window.fetch;window.fetch=async (u,o)=>{if(u.includes('a=stt')){window.wav30=[u,o.body.byteLength,new DataView(o.body).getUint32(24,true)];return new Response(JSON.stringify({text:'Tere hommikust'}))}return f(u,o)};
  for(let i=0;i<46;i++)node30.onaudioprocess({inputBuffer:{getChannelData:()=>new Float32Array(2048).fill(i<15?.15:0)}})}""")
  pg.wait_for_selector('.bubble.you',timeout=5000)
- assert pg.evaluate("wav30[0].endsWith('lang=et')&&wav30[2]===16000&&wav30[1]>30000")
+ assert pg.evaluate("wav30[0].endsWith('lang=en')&&wav30[2]===16000&&wav30[1]>30000")
  pg.click('#sx');assert pg.evaluate('window.stopped')
  # tunni rääkimisharjutus serveripoolse kõnetuvastusega (brauseri SpeechRecognition puudub)
  pg.wait_for_selector('#ses.hide',state='attached',timeout=5000)

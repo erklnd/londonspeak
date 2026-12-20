@@ -1,5 +1,5 @@
-const V='ls-v40';
-self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(['./','index.html','app.css?v=40','coach.css?v=40','app.js?v=40','app2.js?v=40','voice.js?v=40','app3.js?v=40','app4.js?v=40','app5.js?v=40','place.js?v=40','coach.js?v=40','goals.json?v=40','content.json?v=40','content2.json?v=40','content3.json?v=40','glossary.json?v=40','glossary2.json?v=40','glossary3.json?v=40','stories.json?v=40','manifest.json','icon.svg','icon-180.png']).catch(()=>{})));self.skipWaiting()});
+const V='ls-v41';
+self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(['./','index.html','app.css?v=41','coach.css?v=41','app.js?v=41','app2.js?v=41','voice.js?v=41','app3.js?v=41','app4.js?v=41','app5.js?v=41','place.js?v=41','coach.js?v=41','goals.json?v=41','content.json?v=41','content2.json?v=41','content3.json?v=41','glossary.json?v=41','glossary2.json?v=41','glossary3.json?v=41','stories.json?v=41','manifest.json','icon.svg','icon-180.png']).catch(()=>{})));self.skipWaiting()});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==V&&x!=='ls-tts').map(x=>caches.delete(x)))));self.clients.claim()});
 self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(e.request.method!=='GET'||u.origin!==location.origin)return;
   if(u.searchParams.get('a')==='tts'){e.respondWith(caches.open('ls-tts').then(async c=>{const h=await c.match(e.request);if(h)return h;const r=await fetch(e.request);if(r.ok)c.put(e.request,r.clone());return r}));return}

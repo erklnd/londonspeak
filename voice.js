@@ -15,6 +15,8 @@ function voiceWav(blocks,rate){
   }
   return buf;
 }
+/* serveri kõnetuvastus on usaldusväärne ainult inglise keeles; eesti kõne jääb brauseri tuvastusele (Safari) */
+const srvSTT=()=>STT_READY&&(S.set.chatLang==='en'||!SR);
 function voiceCall(name,deliver){
   let context,stream,node,source,request,epoch=0,play=0,waiting=false,talking=false,decoding=false;
   let frames=[],hot=0,quiet=0,length=0,active=false,floor=.003;
@@ -22,7 +24,7 @@ function voiceCall(name,deliver){
   let message='',native=null,enabled=false,retry,attempts=0;
   function nativeListen(){
     clearTimeout(retry);
-    if(!enabled||STT_READY||native||waiting||talking||document.hidden||$('#ctx')?.value.trim())return;
+    if(!enabled||srvSTT()||native||waiting||talking||document.hidden||$('#ctx')?.value.trim())return;
     if(!SR){stop('Tekstivestlus');return}
     const id=epoch;
     try{
@@ -39,7 +41,7 @@ function voiceCall(name,deliver){
     }catch{stop('Tekstivestlus')}
   }
   function pauseNative(){const r=native;native=null;try{r?.abort()}catch{}}
-  function language(){clear();attempts=0;pauseNative();request?.abort();request=null;decoding=false;if(enabled&&!STT_READY)nativeListen();paint()}
+  function language(){clear();attempts=0;pauseNative();request?.abort();request=null;decoding=false;if(enabled){stop();toggle()}else paint()}
 
   function paint(){
     const el=$('#hdc');if(!el)return;
@@ -61,7 +63,7 @@ function voiceCall(name,deliver){
     const id=epoch,ctrl=request=new AbortController();decoding=true;paint();
     const timeout=setTimeout(()=>ctrl.abort(),18000);
     try{
-      const res=await fetch('api.php?a=stt&lang='+(S.set.chatLang==='en'?'en':'et'),{method:'POST',headers:{'Content-Type':'audio/wav','X-CSRF':CSRF},body:data,signal:ctrl.signal});
+      const res=await fetch('api.php?a=stt&lang=en',{method:'POST',headers:{'Content-Type':'audio/wav','X-CSRF':CSRF},body:data,signal:ctrl.signal});
       if(!res.ok)throw Error();
       const j=await res.json();if(id!==epoch||request!==ctrl)return;
       decoding=false;paint();
@@ -89,7 +91,7 @@ function voiceCall(name,deliver){
   }
   async function toggle(){
     if(enabled){stop();return}enabled=true;attempts=0;
-    const id=++epoch;message='';if(!STT_READY){nativeListen();paint();return}
+    const id=++epoch;message='';if(STT_READY&&!SR&&S.set.chatLang!=='en'&&!window.etHint9){window.etHint9=1;toast('Selles brauseris saad eesti keeles kirjutada. Rääkida saad inglise keeles.',6000)}if(!srvSTT()){nativeListen();paint();return}
     try{
       context=new (window.AudioContext||window.webkitAudioContext)();
       const ctx=context;

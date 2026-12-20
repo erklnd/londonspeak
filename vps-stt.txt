@@ -22,7 +22,7 @@ finish(){
     if test -f "$B/ls_stt.py"; then cp -a "$B/ls_stt.py" .; fi
     systemctl restart londonspeak-tts
   fi
-  printf 'STT v31 status=%s step=%s\n' "$result" "$step" >> "$TMP/status"
+  printf 'STT v32 status=%s step=%s\n' "$result" "$step" >> "$TMP/status"
   cat "$TMP/status"
   curl -fsS --max-time 15 --data-binary @"$TMP/status" "$URL" || echo 'Diagnostika saatmine ebaõnnestus'
   rm -rf "$TMP"
@@ -140,8 +140,8 @@ step=benchmark
 venv/bin/python - "$TMP/jfk.wav" >> "$TMP/status" 2>&1 <<'PY'
 import sys,time,struct,urllib.request
 from ls_stt import box
-wav=open(sys.argv[1],'rb').read()[:96044]
-wav=b'RIFF'+struct.pack('<I',len(wav)-8)+wav[8:40]+struct.pack('<I',len(wav)-44)+wav[44:]
+import wave,io
+w=wave.open(sys.argv[1]);fr=w.readframes(int(w.getframerate()*3.5));b=io.BytesIO();o=wave.open(b,'wb');o.setnchannels(w.getnchannels());o.setsampwidth(w.getsampwidth());o.setframerate(w.getframerate());o.writeframes(fr);o.close();wav=b.getvalue()
 packet=bytes(box.encrypt(struct.pack('<I',int(time.time()))+b'en'+wav))
 t=time.monotonic()
 reply=box.decrypt(urllib.request.urlopen('http://127.0.0.1:8787/stt',packet,timeout=40).read())

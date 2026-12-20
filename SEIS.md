@@ -116,3 +116,9 @@
 ## 2026-12-20 õhtu – VPS kõnetuvastus
 - Esimene vps-stt.txt jooks (16:52 UTC): ehitus, mudelid ja paardumine õnnestusid, kiiruskontroll (step=benchmark) kukkus, skript taastas server.py. Põhjus logis puudus.
 - vps-stt.txt v31: ei ehita/lae uuesti kui olemas, mõõdab whisper-cli otse (mõlemad mudelid) ja saadab vea logisse, ajapiir 30 s. vpslog.php tunneb ära „STT v3x status=0 step=ready“.
+
+## v41 (2026-12-20 õhtu)
+- VPS kõnetuvastus TÖÖTAB (vps-stt v32): inglise lause 3 s → 0,83 s VPS-is, läbi api.php live 0,93 s, tekst täpne. me.stt=true, me.voices=true (Sarah, Kore, Aoede, Isabella sees).
+- Eesti kõnetuvastus VPS-is kasutu (base mudel 12 s, prügi) → server tuvastab ainult inglise keelt; eesti kõne jääb brauseri tuvastusele (Safari); rakendusesiseses brauseris eesti keeles kirjutatakse (teade kasutajale). voice.js srvSTT().
+- Audit: 45 tunni näpunäidet puhastatud (=, →, ALATI, (!)), päise emojid SVG-ks, tasemetesti „1/13“ loendur eemaldatud. Tume ja hele teema üle vaadatud.
+- e2e 352, course OK. Live v41, varukoopia …-20261220-v40.

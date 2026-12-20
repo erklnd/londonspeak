@@ -145,7 +145,7 @@ function render(){if(!S.onb)return onboarding();$('#tabs').classList.remove('hid
   $('#app').innerHTML='<div class="view">'+({home:vHome,path:vPath,talk:vTalk,prog:vProg,me:vMe}[tab])()+'</div>';
   binds.forEach(([s,f])=>$$(s).forEach(el=>el.onclick=e=>{sfx.tap();f(el,e)}));binds=[]}
 const sesClosed=()=>$('#ses').classList.contains('hide');
-function header(home){const li=levelInfo();return `<div class="top"><div class="logo">London<b>Speak</b></div><div class="pills">${home?'':`<span class="pill">🔥 ${streak()}</span><span class="pill">⚡ <span id="xpnow">${today().xp}</span></span>`}<span class="pill lvl">${li.level}</span></div></div>`}
+function header(home){const li=levelInfo();return `<div class="top"><div class="logo">London<b>Speak</b></div><div class="pills">${home?'':`<span class="pill pfire" title="Päeva järjest" aria-label="${streak()} päeva järjest"><svg class="pi" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 4 5 6 5 11a5 5 0 0 1-10 0c0-2 1-4 2-5 0 2 1 3 2 3 0-3-1-6 1-9z" fill="currentColor"/></svg>${streak()}</span><span class="pill pxp" title="Punkti täna" aria-label="${today().xp} punkti täna"><svg class="pi" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5-4.8-4.6 6.6-.9z" fill="currentColor"/></svg><span id="xpnow">${today().xp}</span></span>`}<span class="pill lvl">${li.level}</span></div></div>`}
 
 /* ============ onboarding ============ */
 let OB={step:0,goal:80,ans:[],qs:[]};

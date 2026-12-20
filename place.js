@@ -31,7 +31,7 @@ function plNext(ok,adapt){const P=OB.pl;if(adapt){P.tr.push(P.li+(ok?.5:-.5));P.
 function plShow(){
   const P=OB.pl,plan=P.plan;if(P.i>=plan.length)return plDone();
   const k=plan[P.i],part=PLP.find(p=>p[0]===k),kinds=[...new Set(plan)],q=P.q||(P.q=plQ(k,LEVELS[P.li])),it=q.it;
-  const head=`<div class="pl-top"><button class="x" id="plx" aria-label="Katkesta test">✕</button><div class="prog"><i style="width:${P.i/plan.length*100}%"></i></div><span class="pl-n">${P.i+1}/${plan.length}</span></div>
+  const head=`<div class="pl-top"><button class="x" id="plx" aria-label="Katkesta test">✕</button><div class="prog"><i style="width:${P.i/plan.length*100}%"></i></div></div>
     <div class="pl-part"><span class="pl-ic sm5">${plIc(k)}</span>${part[1]}</div><h2 class="pl-how">${part[2]}</h2>`;
   if(k==='pron'){
     plWrap(head+`<div class="card pl-say"><div class="pl-en">${esc(it.en)}</div><div class="et">${esc(it.et)}</div></div><div style="margin-top:12px"><button class="play" id="pl">Kuula</button><button class="play" id="pls">Aeglaselt</button></div>`,
