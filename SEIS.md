@@ -89,3 +89,6 @@
 - „Korda aeglaselt": pärast iga ingliskeelset juttu ilmub nupp, mis kordab viimast juttu aeglaselt (tunnid, testid, tasemetest, sõnastik, hääldus; vestluses Miaga kogu vastus, nupp on olekureal). Lugudes on oma „Aeglaselt" nupp. app5.js sayEn ümbris + slow9.
 - Testid: Eesti TTS (TartuNLP) oli 20.12 aeglane (~12 s) ja ummistas testiserveri; jooksuta testid `https_proxy=http://127.0.0.1:9 python3 tests/e2e.py`, siis TTS kukub kohe läbi. e2e 326.
 - Live v34, varukoopia …-20261220-v33.
+
+## v35 (2026-12-20)
+- Tasemetest: vale vastuse või „Ei tea" järel näidatakse õiget vastust (roheline valik + kaart tõlke ja Kuula/Aeglaselt nuppudega) ja edasi saab alles nupuga „Edasi"; õige vastuse järel 0,9 s roheline ja siis järgmine. Tunni testis ja eksamil näitab õiget vastust juba tagasisideleht. e2e 330. Live v35, varukoopia …-20261220-v34.

@@ -64,8 +64,8 @@ with sync_playwright() as p:
             if pg.locator('#sk').count():
                 pg.screenshot(path=f'{SH}/{name}-place-pron.png');pg.click('#sk')
             elif pg.locator('.pl .choice').count():
-                if i in (0,6,9): pg.screenshot(path=f'{SH}/{name}-place{i}.png')
-                pg.evaluate("document.querySelectorAll('.pl .choice')[OB.pl.q.ok].click()");time.sleep(.5)
+                if pg.evaluate('OB.pl.i') in (0,6,9): pg.screenshot(path=f'{SH}/{name}-place{i}.png')
+                n0=pg.evaluate('OB.pl.i');pg.evaluate("document.querySelectorAll('.pl .choice')[OB.pl.q.ok].click()");pg.wait_for_function(f'OB.pl.i>{n0}',timeout=5000)
         pg.wait_for_selector('.pl-ring');chk(pg.evaluate("S.place&&S.place.L==='C1'&&S.place.voc===5&&S.place.lis===3&&S.place.tr===3&&S.level==='C1'"),'tasemetest: kõik õiged → C1, oskused salvestatud');pg.screenshot(path=f'{SH}/{name}-place-res.png')
         pg.click('#a1');pg.wait_for_selector('#n');chk(pg.evaluate("S.level")=='A1','tulemuse järel saab valida A1');pg.screenshot(path=f'{SH}/{name}-plan.png');pg.click('#n')
         seen=set();n=0
@@ -179,7 +179,10 @@ with sync_playwright() as p:
         # demo algab iga külastusega algusest; sama vahelehe värskendus jätkab
         c3=b.new_context(viewport=vp,is_mobile=mob,has_touch=mob,bypass_csp=True);p3=c3.new_page();p3.add_init_script(STUB);p3.goto(pg.url.split('?')[0]);p3.wait_for_selector('#guest');p3.click('#guest');p3.wait_for_function("typeof USER==='object'&&USER&&USER.guest")
         p3.evaluate("S.onb=true;S.goal=55;S.cards['a1-01:0']={reps:2,last:Date.now(),s:3,d:5,due:Date.now()+9e9};save()");p3.reload();p3.wait_for_function("typeof USER==='object'&&USER&&USER.guest");chk(p3.evaluate("!S.onb&&S.goal===80&&Object.keys(S.cards).length===0"),'demo: värskendus algab algusest')
-        p4=c3.new_page();p4.add_init_script(STUB);p4.goto(pg.url.split('?')[0]);p4.wait_for_function("typeof USER==='object'&&USER&&USER.guest");chk(p4.evaluate("!S.onb&&Object.keys(S.cards).length===0&&S.goal===80"),'demo: uus külastus algab algusest');c3.close()
+        p4=c3.new_page();p4.add_init_script(STUB);p4.goto(pg.url.split('?')[0]);p4.wait_for_function("typeof USER==='object'&&USER&&USER.guest");chk(p4.evaluate("!S.onb&&Object.keys(S.cards).length===0&&S.goal===80"),'demo: uus külastus algab algusest')
+        p4.click('#n');p4.click('#n');p4.wait_for_selector('#t');p4.click('#t');p4.wait_for_selector('.pl-dk');p4.click('.pl-dk');p4.wait_for_selector('#plgo')
+        chk(p4.locator('.pl .choice.ok').count()==1 and p4.inner_text('.pl-fbt')==p4.evaluate("OB.pl.q.it.et") and p4.evaluate("OB.pl.i")==0,'tasemetest: vale vastuse järel näidatakse õiget enne järgmist küsimust');p4.screenshot(path=f'{SH}/{name}-place-wrong.png')
+        p4.click('#plgo');p4.wait_for_function("OB.pl.i===1");chk(p4.locator('#plgo').count()==0,'Edasi viib järgmise küsimuseni');c3.close()
         # CSP päriselt sees (ilma möödaminekuta): külalisena avaleht, vaated, üks tund
         c2=b.new_context(viewport=vp,is_mobile=mob,has_touch=mob);p2=c2.new_page();csp=[];p2.on('console',lambda m: csp.append(m.text) if 'Content Security Policy' in m.text else None);p2.on('pageerror',lambda e: csp.append(str(e)))
         p2.goto(pg.url.split('?')[0]);p2.wait_for_selector('#app button, #app input',timeout=15000);time.sleep(1.5)

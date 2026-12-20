@@ -6,7 +6,7 @@ const PLD={A1:'Saad aru lihtsatest sõnadest ja lausetest. Alustame päris algus
 const PLI={voc:'<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M9 8h6M9 12h4"/>',lis:'<path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/>',tr:'<path d="M4 7h10M9 4v3M6 7c1 4 4 6 7 7M12 7c-1 4-4 6-7 7"/><path d="m13 20 3.5-8 3.5 8M14.2 17.5h4.6"/>',pron:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>'};
 const plIc=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${PLI[k]}</svg>`;
 const plItems=L=>C.units.filter(u=>u.level===L).flatMap(u=>unitIds(u).map(id=>ITEM[id])).filter(Boolean);
-const plWrap=(inner,foot)=>{scrollTo(0,0);$('#app').innerHTML=`<div class="ob view pl"><div>${inner}</div><div style="margin-top:24px">${foot||''}</div></div>`};
+const plWrap=(inner,foot)=>{scrollTo(0,0);$('#app').innerHTML=`<div class="ob view pl"><div>${inner}</div><div id="plf" style="margin-top:24px">${foot||''}</div></div>`};
 
 function plIntro(){
   const mic=canSpeak();
@@ -49,7 +49,13 @@ function plShow(){
       :k==='tr'?`<div class="pl-q">${esc(it.et)}</div>`:`<div class="pl-q">${esc(it.en)}</div><button class="play" id="pl">Kuula</button>`;
     plWrap(head+body+`<div class="choices" style="margin-top:18px">${q.opts.map((o,i)=>`<button class="choice" data-i="${i}">${esc(o)}</button>`).join('')}<button class="choice pl-dk" data-i="-1">Ei tea</button></div>`);
     const pl=$('#pl');if(pl)pl.onclick=()=>sayEn(it.en);if(k!=='tr')sayEn(it.en);
-    let locked=false;$$('.pl [data-i]').forEach(b=>b.onclick=()=>{if(locked)return;locked=true;const ok=+b.dataset.i===q.ok;b.classList.add(ok?'ok':+b.dataset.i<0?'sel':'bad');ok?sfx.ok():sfx.tap();P.res[k].push(ok);setTimeout(()=>plNext(ok,true),420)});
+    let locked=false;$$('.pl [data-i]').forEach(b=>b.onclick=()=>{if(locked)return;locked=true;const ok=+b.dataset.i===q.ok;b.classList.add(ok?'ok':+b.dataset.i<0?'sel':'bad');ok?sfx.ok():sfx.tap();P.res[k].push(ok);
+      const right=$$('.pl [data-i]')[q.ok];if(right&&!ok)right.classList.add('ok');   // õige vastus on alati näha enne järgmist küsimust
+      if(ok)return void setTimeout(()=>plNext(true,true),900);
+      $$('.pl [data-i]').forEach(x=>{if(x!==right&&x!==b)x.classList.add('dim')});
+      $('#plf').innerHTML=`<div class="pl-fb"><div class="cap">Õige vastus</div><div class="pl-fbt">${esc(k==='tr'?it.en:it.et)}</div>${k==='tr'?'':`<div class="sm mut" style="margin-top:4px">${esc(it.en)}</div>`}<div style="margin-top:10px"><button class="play" id="plh">Kuula</button><button class="play" id="plhs">Aeglaselt</button></div></div><button class="btn" id="plgo">Edasi</button>`;
+      $('#plh').onclick=()=>sayEn(it.en);$('#plhs').onclick=()=>sayEn(it.en,.6);$('#plgo').onclick=()=>plNext(false,true);if(k!=='voc')sayEn(it.en);
+      $('#plgo').scrollIntoView({block:'end',behavior:'smooth'})});
   }
   $('#plx').onclick=()=>{stopAudio();stopListen();OB.step=2;OB.pl=null;onboarding()};
 }
