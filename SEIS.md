@@ -107,3 +107,8 @@
 - „Korda aeglaselt“ ei kata tasemetesti tulemust. Versiooninumber seadetest eemaldatud.
 - e2e 340, course OK. Live v39, varukoopia …-20261220-v38.
 - Avatarid: tasuta pilditeenused (pollinations, AI Horde) blokeeritud/ülekoormatud konteineri võrgust; vaja Jacki Maci ~/Pictures/ai kausta ühendust.
+
+## v40 (2026-12-20) – Vestlusstuudio (Loora-tase)
+- coach.js + coach.css: eraldi režiim (kaart Räägi vaates ja avalehel). 29 teemat 6 kategoorias + oma teema + vaba vestlus; rollimängud. Iga lause tagasiside: Parandus / Loomulikum nii / kiitus; puudutus avab harjutuslehe (kuula, aeglaselt, ütle järele 3 katsega, salvesta kordamisse). Tõlge puudutusega, Kuula/Aeglaselt iga vastuse all, vihjed peidus kuni küsid, „Kuidas öelda?“ (api define). Häälvestlus lülitub ise sisse. Tulemus: põhiõppetund (takeaway), mis läks hästi, hinded 1–5, minutid/vastused/sõnad/inglise %, parandused harjutamiseks; S.coach.takes.
+- api.php: chat coach=1 → topic, natural, why_natural_et, praise_et; report → takeaway_et, strength_et, scores. Live päris AI-ga kontrollitud.
+- e2e 352. Live v40, varukoopia …-20261220-v39.

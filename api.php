@@ -373,8 +373,8 @@ case 'report': {
     if ($a === 'report') {
         $msgs = turns((array)($b['history'] ?? []), 40);
         $conv = implode("\n", array_map(fn($m) => ($m['role'] === 'user' ? 'LEARNER: ' : 'AI: ') . $m['content'], $msgs));
-        $sys = "REPORT. You analyse an English practice conversation of an Estonian learner (target level $level). Reply ONLY with JSON: {\"summary_et\":\"2 short honest, encouraging sentences in Estonian about how it went\",\"cefr\":\"estimated speaking level A1-C1\",\"corrections\":[up to 5 {\"said\":\"learner's wording\",\"better\":\"natural correct English\",\"why_et\":\"short reason in Estonian\"}],\"phrases\":[up to 5 {\"en\":\"useful English phrase or sentence from this conversation the learner should memorise\",\"et\":\"Estonian translation\"}]}";
-        $txt = ai($sys, [['role' => 'user', 'content' => $conv ?: '(empty)']], 900);
+        $sys = "REPORT. You analyse an English practice conversation of an Estonian learner (target level $level). Reply ONLY with JSON: {\"summary_et\":\"2 short honest, encouraging sentences in Estonian about how it went\",\"cefr\":\"estimated speaking level A1-C1\",\"corrections\":[up to 5 {\"said\":\"learner's wording\",\"better\":\"natural correct English\",\"why_et\":\"short reason in Estonian\"}],\"phrases\":[up to 5 {\"en\":\"useful English phrase or sentence from this conversation the learner should memorise\",\"et\":\"Estonian translation\"}],\"takeaway_et\":\"the ONE most important concrete thing to improve next, one friendly sentence in Estonian with an English example\",\"strength_et\":\"one specific thing they did well, one sentence in Estonian\",\"scores\":{\"grammar\":1-5,\"vocabulary\":1-5,\"fluency\":1-5}}";
+        $txt = ai($sys, [['role' => 'user', 'content' => $conv ?: '(empty)']], 1100);
         $p = $txt === null ? null : parseJson($txt);
         if (!$p) out(['error' => 'ai failed'], 502);
         if ($id) q('INSERT INTO convo(user_id, created, scenario, turns, report) VALUES(?,?,?,?,?)', [$id, time(), mb_substr((string)($b['scenario'] ?? ''), 0, 200), json_encode($msgs, JSON_UNESCAPED_UNICODE), json_encode($p, JSON_UNESCAPED_UNICODE)]);
@@ -408,6 +408,11 @@ case 'report': {
         . "- reply_et and tip_et must be natural, grammatically correct Estonian; tip_et is one short sentence about the mistake in the LAST message only.\n"
         . 'LAST MESSAGE TO CHECK: ' . json_encode($lastTxt, JSON_UNESCAPED_UNICODE) . "\n"
         . "Reply ONLY with JSON: {\"input_et\":false,\"unclear\":false,\"reply\":\"your English reply\",\"reply_et\":\"Estonian translation\",\"correction\":\"corrected version of their last message, or empty string\",\"tip_et\":\"one short tip in Estonian about the mistake, or empty\",\"suggestions\":[\"2-3 short, natural and grammatically correct things $first could say next, in English\"],\"memory_add\":[\"0-2 NEW durable facts $first just stated about themselves (short, English, third person); empty if none\"]}";
+    if (!empty($b['coach'])) { // Vestlusstuudio: Loora-tüüpi tagasiside iga lause kohta
+        $topic = mb_substr(trim((string)($b['topic'] ?? '')), 0, 200);
+        if ($topic !== '' && $scenario === '') $sys .= "\nCONVERSATION TOPIC chosen by $first: $topic. Open with one engaging, personal question about it and keep the talk on it until they change topic.";
+        $sys .= "\nCOACH MODE (you are an excellent speaking coach, warm and human, never robotic):\n- React to what they say and how they feel first, like a real person, then keep them talking with open follow-up questions that need full-sentence answers. Raise difficulty a little when they do well, simplify when they struggle.\n- natural: if their LAST English message had no real error but a native speaker would say it more naturally, give that natural phrasing (empty if already natural or if you gave a correction).\n- why_natural_et: one short Estonian sentence why that phrasing sounds better (empty if natural is empty).\n- praise_et: if their LAST message was correct and good, 2-5 Estonian words of specific praise (e.g. \"Hea ajavorm!\"), otherwise empty.\nAdd the keys natural, why_natural_et and praise_et to the JSON.";
+    }
     $msgs = turns((array)($b['history'] ?? []), 16);
     if (($b['spokenLang']??'')==='et') {
         $sys.="\nThe last message is an Estonian speech transcript with possible recognition errors. Set input_et=true. Interpret natural Estonian, give one brief Estonian explanation and a practical English example. When unsure ask for clarification, never guess Spanish or Portuguese. Do not retain facts based on uncertain audio.";
@@ -425,7 +430,9 @@ case 'report': {
     if(!empty($p['unclear'])){
         $p=array_replace($p,['reply'=>'Could you say that again?', 'reply_et'=>'Ma ei kuulnud päris täpselt. Kas saad palun korrata?', 'input_et'=>true,'suggestions'=>[],'memory_add'=>[]]);
     }
-    if(!empty($p['input_et'])) {$p['correction']='';$p['tip_et']='';}
+    if(!empty($p['input_et'])) {$p['correction']='';$p['tip_et']='';$p['natural']='';$p['praise_et']='';}
+    foreach (['natural','why_natural_et','praise_et'] as $k) if (isset($p[$k]) && !is_string($p[$k])) $p[$k] = '';
+    if (($p['natural'] ?? '') !== '') { similar_text(mb_strtolower($lastTxt), mb_strtolower($p['natural']), $pn); if ($lastTxt === '' || $pn < 35 || ($p['correction'] ?? '') !== '' || mb_strtolower(trim($p['natural'], " .!?")) === mb_strtolower(trim($lastTxt, " .!?"))) { $p['natural'] = ''; $p['why_natural_et'] = ''; } }
     if (!is_string($p['correction'])) $p['correction'] = '';
     if ($p['correction'] !== '') { similar_text(mb_strtolower($lastTxt), mb_strtolower($p['correction']), $pc); if ($lastTxt === '' || $pc < 40) { $p['correction'] = ''; $p['tip_et'] = ''; } }
     foreach (($id ? strs($p['memory_add'] ?? [], 2, 200) : []) as $f) {
