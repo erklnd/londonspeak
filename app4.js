@@ -196,7 +196,7 @@ let _vo='';
 function bestVoice(){const pick=_vo||S.set.enV;if(pick){const v=voices.find(v=>v.name===pick);if(v)return v}
   const want=S.set.enLang.toLowerCase(),pool=voices.filter(v=>v.lang.toLowerCase().replace('_','-')===want),all=pool.length?pool:voices;
   for(const re of [/samantha|ava|zoe|serena|aria|jenny|sonia|libby|female/i,/premium/i,/enhanced/i,/natural/i,/neural/i,/siri/i,/google/i,/samantha|daniel|ava|zoe|serena|evan|aria|jenny|sonia|ryan|libby/i]){const v=all.find(v=>re.test(v.name));if(v)return v}return all[0]}
-const startFriend0=startFriend;window.startFriend=function(sc){_vo=EN_READY?(teacherVoices[S.set.frV]?S.set.frV:lessonVoice()||'af_heart'):(S.set.frV||'__dev__');return startFriend0(sc)};
+const startFriend0=startFriend;window.startFriend=function(sc){_vo=EN_READY?lessonVoice():(S.set.frV||'__dev__');return startFriend0(sc)};
 /* inglise neurohääl serverist (ette loodud laused); muu tekst ja vead → seadme hääl */
 const EN_MISS=new Set();
 function sayEnDev(t,rate){return new Promise(res=>{if(!('speechSynthesis' in window))return res(false);const tok=playTok;try{speechSynthesis.cancel()}catch(e){}
@@ -205,14 +205,14 @@ function sayEnDev(t,rate){return new Promise(res=>{if(!('speechSynthesis' in win
 let EN_READY=false,STT_READY=false;
 const teacherVoices={'af_heart':'Heart','af_bella':'Bella','bf_emma':'Emma'};
 const voiceMore={'af_sarah':'Sarah','af_kore':'Kore','af_aoede':'Aoede','bf_isabella':'Isabella'},voiceSub={af_heart:'Soe ja rahulik Ameerika hääl, meie soovitus',af_bella:'Elav ja selge Ameerika hääl',bf_emma:'Selge ja rahulik Briti hääl',af_sarah:'Pehme Ameerika hääl',af_kore:'Noorem ja kiirem Ameerika hääl',af_aoede:'Mahe Ameerika hääl',bf_isabella:'Ametlikum Briti hääl'};
-const lessonVoice=()=>teacherVoices[S.set.enV]?S.set.enV:'';
+const lessonVoice=()=>teacherVoices[S.set.enV]?S.set.enV:(EN_READY?'af_heart':'');
 const teacherName=v=>teacherVoices[v]||v||(EN_READY?'Heart':'Seadme hääl');
-function sayEn(t0,rate){const t1=String(t0||'').trim(),t=t1.includes(' ')?t1:t1.toLowerCase();const voice=teacherVoices[_vo]?_vo:(!_vo?lessonVoice():''),key=voice+'|'+t;if((!voice&&(_vo||S.set.enV))||!EN_READY||!t||EN_MISS.has(key))return sayEnDev(t1,rate);
+function sayEn(t0,rate){const t1=String(t0||'').trim(),t=t1.includes(' ')?t1:t1.toLowerCase();const voice=EN_READY?(teacherVoices[_vo]?_vo:lessonVoice()):'';if(!EN_READY||!t||!voice)return sayEnDev(t1,rate);const url='api.php?a=tts&v=en&t='+encodeURIComponent(t)+'&voice='+voice;
   return new Promise(res=>{const tok=playTok;let done=false,fb=false;const fin=ok=>{if(!done){done=true;res(ok)}};
-    const fall=()=>{if(fb||done)return;fb=true;EN_MISS.add(key);if(tok!==playTok)return fin(false);sayEnDev(t1,rate).then(fin)};
+    let tries=0;const fall=()=>{if(fb||done)return;if(tok!==playTok)return fin(false);if(++tries<3){setTimeout(()=>{if(done||tok!==playTok)return;AU.src=url+'&r='+tries;const q=AU.play();if(q&&q.catch)q.catch(e=>{if(!(e&&e.name==='AbortError'))fall()})},500*tries);return}fb=true;sayEnDev(t1,rate).then(fin)};
     try{speechSynthesis.cancel()}catch(e){}const r=Math.max(0.6,Math.min(1.3,(rate||S.set.rate)/0.95));
-    AU.onended=()=>fin(tok===playTok);AU.onerror=fall;AU.src='api.php?a=tts&v=en&t='+encodeURIComponent(t)+(voice?'&voice='+voice:'');AU.defaultPlaybackRate=r;AU.playbackRate=r;
-    const p=AU.play();if(p&&p.catch)p.catch(e=>{if(e&&e.name==='AbortError')return fin(false);fall()});setTimeout(()=>fin(false),25000)})}
+    AU.onended=()=>fin(tok===playTok);AU.onerror=fall;AU.src=url;AU.defaultPlaybackRate=r;AU.playbackRate=r;
+    const p=AU.play();if(p&&p.catch)p.catch(e=>{if(e&&e.name==='AbortError')return fin(false);fall()});setTimeout(()=>fin(false),40000)})}
 function sayEt(t){return new Promise(res=>{const tok=playTok;AU.onended=AU.onerror=()=>res(tok===playTok);AU.src=etUrl(t);AU.defaultPlaybackRate=1;AU.playbackRate=1;AU.play().catch(()=>res(false));setTimeout(()=>res(false),20000)})}
 const closeOv0=closeOv;window.closeOv=function(){_vo='';closeOv0()};
 const vFlag=l=>({'en-us':'Ameerika hääl','en-gb':'Briti hääl','en-au':'Austraalia hääl','en-ie':'Iiri hääl','en-in':'India hääl','en-za':'Lõuna-Aafrika hääl','en-ca':'Kanada hääl','en-nz':'Uus-Meremaa hääl'})[l.toLowerCase().replace('_','-')]||l;
@@ -235,12 +235,12 @@ function showVoices(){loadVoices();const en=[...voices].sort((a,b)=>(vQual(b.nam
   else{const cur=vTab==='en'?S.set.enV:S.set.frV;body=(EN_READY?Object.entries(teacherVoices).map(([id,label])=>row(id,label,voiceSub[id]||'naishääl',(teacherVoices[cur]?cur:vTab==='fr'&&lessonVoice()||'af_heart')===id)).join(''):row('',vTab==='en'&&EN_READY?'LondonSpeaki hääl':'Seadme parim hääl',vTab==='en'&&EN_READY?'Ameerika hääl, mis kõlab igas seadmes ühtemoodi':'LondonSpeak valib sinu seadmest parima hääle',!cur))+(vTab==='en'&&!EN_READY?'<div class="cap" style="margin:14px 0 8px">Sinu seadme hääled</div>':'')+
     (EN_READY?'':en.length?en.map(v=>row(v.name,v.name,vFlag(v.lang)+(vQual(v.name)?', '+vQual(v.name):''),cur===v.name)).join(''):'<div class="card flat mut">Selles seadmes pole ühtegi inglise häält.</div>')+
     (EN_READY?`<div class="tipbox">${vTab==='en'?'Kuula näidiseid ja vali hääl, mis sulle kõige rohkem meeldib. Sama hääl loeb ette tunnid, sõnad ja testid. Häält saad siin igal ajal vahetada.':'Kuula näidiseid ja vali hääl, millega õpetaja sinuga vestleb. Kui sa siin häält ei vali, räägib õpetaja sama häälega nagu tundides.'}</div>`:`<div class="tipbox">${isIOS?'<b>Parem hääl iPhone’is.</b> Ava iPhone’i Seaded ning vali Hõlbustus, Kõnesisu ja Hääled. Laadi English alt alla mõni Premium-hääl, näiteks Ava või Zoe. Pärast seda ilmub hääl siia.':'<b>Parem hääl.</b> Androidis ava Seaded, vali Kõnesüntees ja Google ning laadi alla inglise hääled. Arvutis kõlavad kõige paremini Edge’i „Natural“ ja Chrome’i „Google“ hääled.'}</div>`)}
-  overlay('Hääled',`<div class="seg" style="margin-top:0">${[['et','Eesti'],['en','Inglise'],['fr',AIN()]].map(([k,l])=>`<button data-vt="${k}" class="${vTab===k?'on':''}">${l}</button>`).join('')}</div>${body}`);
+  overlay('Hääled',`<div class="seg" style="margin-top:0">${(EN_READY?[['en','Inglise'],['et','Eesti']]:[['et','Eesti'],['en','Inglise'],['fr',AIN()]]).map(([k,l])=>`<button data-vt="${k}" class="${vTab===k?'on':''}">${l}</button>`).join('')}</div>${body}`);
   $('#sx').onclick=()=>{stopAudio();closeOv();render()};$$('[data-vt]').forEach(b=>b.onclick=()=>{vTab=b.dataset.vt;showVoices()});
   $$('[data-vp]').forEach(b=>b.onclick=()=>{stopAudio();const id=b.dataset.vp;if(vTab==='et'){const o=S.set.etV;S.set.etV=id;sayEt('Tere! Mina olen sinu eesti keele hääl.');S.set.etV=o}
     else if(vTab==='en'&&!id){const o=S.set.enV;S.set.enV='';sayEn('Nice to meet you.').then(()=>0);S.set.enV=o}
     else{_vo=id||'__auto__';sayEn(vTab==='fr'?'Hi '+uname()+', I am '+S.set.friend+'. How was your day?':'Hello! This is how I sound in your lessons.');_vo=''}});
-  $$('[data-vs]').forEach(b=>b.onclick=()=>{const id=b.dataset.vs;if(vTab==='et')S.set.etV=id;else if(vTab==='en')S.set.enV=id;else S.set.frV=id;save();sfx.ok();showVoices()})}
+  $$('[data-vs]').forEach(b=>b.onclick=()=>{const id=b.dataset.vs;if(vTab==='et')S.set.etV=id;else if(EN_READY&&teacherVoices[id]){S.set.enV=S.set.frV=id}else if(vTab==='en')S.set.enV=id;else S.set.frV=id;save();sfx.ok();showVoices()})}
 
 /* ---------- tegevused (delegeeritud) ---------- */
 document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if(!el)return;const a=el.dataset.act;sfx.tap();

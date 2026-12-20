@@ -31,7 +31,7 @@ function studioHome(){
 
 function startStudio(topicRaw,topicName){
   const fn=S.set.friend||'Mia',role=topicRaw.startsWith('R:'),scenario=role?topicRaw.slice(2):'',topic=role?'':topicRaw;
-  _vo=EN_READY?(teacherVoices[S.set.frV]?S.set.frV:(typeof lessonVoice==='function'&&lessonVoice())||'af_heart'):(S.set.frV||'__dev__');
+  _vo=EN_READY?lessonVoice():(S.set.frV||'__dev__');
   let hist=[],busy=false,sugg=[],open=true,turns=0,note='',showHelp=false,etTurns=0,words=0,fixes=0;const t0=Date.now();
   $('#ses').classList.remove('hide');document.body.style.overflow='hidden';
   const slim=n=>hist.slice(-n).map(m=>({role:m.role,text:m.text}));
@@ -69,7 +69,7 @@ function startStudio(topicRaw,topicName){
         addXP(j.correction?4:8);S.sk.chat=(S.sk.chat||0)+1;if(!today().talk)today().talk=1;save()}
       hist.push({role:'assistant',text:String(j.reply||''),et:j.reply_et||'',showEt:!!(j.input_et||S.level==='A1')});
       sugg=Array.isArray(j.suggestions)?j.suggestions.filter(x=>typeof x==='string'&&x.trim()).slice(0,3):[];draw();busy=false;
-      if(!document.hidden)await call.speak(String(j.reply||''),(j.input_et===true||spoken&&S.set.chatLang!=='en')?String(j.reply_et||''):'');else call.think(false)}
+      if(!document.hidden)await call.speak(String(j.reply||''),j.input_et===true?String(j.reply_et||''):'');else call.think(false)}
     catch(e){if(!open)return;call.think(false);note='Ühendus katkes. Proovi palun uuesti.';draw();busy=false}};
   /* paranduse või loomulikuma lause harjutamine: kuula, ütle järele (3 katset), salvesta kordamisse */
   function practice(m){if(!m)return;const good=m.fix||m.nat;call.think(true);

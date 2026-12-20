@@ -96,7 +96,7 @@ with sync_playwright() as p:
           const txt=await b.done();const b2=bargeIn('Hello there',F);await new Promise(r=>setTimeout(r,450));const t2=await b2.done();stopAudio=sa;return [echo,cut,txt,t2,I.length]})()""")
         chk(r[0]==0 and r[1]==1 and r[2]=='wait what do you mean' and r[3]=='','vahelesegamine: kaja ei katkesta, kasutaja kõne katkestab: '+str(r))
         r=pg.evaluate("""(async()=>{const s0=AU.src;EN_READY=false;sayEn('Where is the bus stop?');const a=AU.src===s0;EN_READY=true;sayEn('Hello');const b=decodeURIComponent(AU.src);EN_READY=false;stopAudio();return [a,b]})()""")
-        chk(r[0] and r[1].endswith('a=tts&v=en&t=hello'),'inglise hääl: enne valmimist ainult seadme hääl, pärast kõik serverist: '+str(r))
+        chk(r[0] and 'a=tts&v=en&t=hello' in r[1],'inglise hääl: enne valmimist ainult seadme hääl, pärast kõik serverist: '+str(r))
         chk(pg.evaluate("Object.keys(GOALS).length")==120,'õpieesmärgid 120 tunnile')
         pg.evaluate("render()");pg.click('[data-t=path]');chk(pg.locator('[data-x5^=exam]').count()==5,'tasemeeksami nupp igal tasemel')
         pg.locator('[data-x5="exam:A1"]').click();pg.wait_for_selector('#e5go');pg.wait_for_timeout(450);pg.screenshot(path=f'{SH}/{name}-examintro.png')

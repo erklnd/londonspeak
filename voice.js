@@ -108,7 +108,7 @@ function voiceCall(name,deliver){
   }
   async function speak(text,estonian){
     const id=++play;waiting=false;talking=true;clear();paint();
-    const parts=text.trim().split(/(?<=[.!?])\s+/).filter(Boolean);
+    const ss=text.trim().split(/(?<=[.!?])\s+/).filter(Boolean);const parts=ss.length>1?[ss[0],ss.slice(1).join(' ')]:ss;
     try{
       if(estonian){
         const prev=S.set.etV;
@@ -116,7 +116,7 @@ function voiceCall(name,deliver){
         const first=sayEt(estonian);S.set.etV=prev;await first;
       }
       // järgmised laused tehakse serveris valmis juba esimese lause ajal, et vahele ei tekiks pausi
-      if(typeof EN_READY!=='undefined'&&EN_READY&&teacherVoices[_vo])parts.slice(1,6).forEach(l=>{const t=l.trim();fetch('api.php?a=tts&v=en&t='+encodeURIComponent(t.includes(' ')?t:t.toLowerCase())+'&voice='+_vo).catch(()=>{})});
+      if(typeof EN_READY!=='undefined'&&EN_READY&&teacherVoices[_vo])parts.slice(1).forEach(l=>{const t=l.trim();fetch('api.php?a=tts&v=en&t='+encodeURIComponent(t.includes(' ')?t:t.toLowerCase())+'&voice='+_vo).catch(()=>{})});
       for(const line of parts){
         if(play!==id)break;
         await sayEn(line);

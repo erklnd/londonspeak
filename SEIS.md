@@ -122,3 +122,8 @@
 - Eesti kõnetuvastus VPS-is kasutu (base mudel 12 s, prügi) → server tuvastab ainult inglise keelt; eesti kõne jääb brauseri tuvastusele (Safari); rakendusesiseses brauseris eesti keeles kirjutatakse (teade kasutajale). voice.js srvSTT().
 - Audit: 45 tunni näpunäidet puhastatud (=, →, ALATI, (!)), päise emojid SVG-ks, tasemetesti „1/13“ loendur eemaldatud. Tume ja hele teema üle vaadatud.
 - e2e 352, course OK. Live v41, varukoopia …-20261220-v40.
+
+## v42 (2026-12-20)
+- Hääl: üks hääl kõikjal (S.set.enV = S.set.frV; tunnid, testid, õpetaja, stuudio). Seadme häält ei segata enam vahele: serveri heli vea korral 2 kordust, alles siis seadme hääl ühe lause jaoks (EN_MISS ei ole enam püsiv). Õpetaja ei loe enam eestikeelset tõlget teise häälega ette (ainult kui kasutaja rääkis eesti keeles). Õpetaja vastus: esimene lause kohe, ülejäänud üks sujuv tükk. Häälte vaates EN_READY korral ainult Inglise ja Eesti.
+- Kõigi 6 lisahääle tunniklipid tehakse VPS-is ette: kokoro/gen_voices.py, cron londonspeak-hääled-kõik (3,33 * * * *), ~5–6 h.
+- e2e 352, course OK. Live v42, varukoopia …-20261220-v41.
