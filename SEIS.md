@@ -132,3 +132,8 @@
 - av.js: õpetaja = hääl + nimi + portree (Mia, Bella, Emma, Sarah, Kate, Ava, Isabella). Häälte vaates näod, vestluse päises nägu, mis rääkimise ajal elab kaasa; stuudios „Vaheta õpetajat“. Aktiveerub alles siis, kui img/av/heart.webp on serveris olemas (AV9).
 - Portreed tehti AI Horde’is (7 tk), aga allalaadimine r2.cloudflarestorage.com-ist blokeeriti (konteineri võrk; majutuses blokeeris auto-mode). Pildid on vaja üles laadida: img/av/<nimi>.webp (480 px) ja <nimi>-s.webp (96 px).
 - Live v43, varukoopia …-20261220-v42.
+
+## v44 (2026-12-20)
+- Diagnostika: av.js saadab telefoni heli-, mikrofoni-, skriptivead, nupuvajutused ja teated (sendBeacon) → api.php clog → ~/londonspeak-private/client.log (ilma CSRF-ita, 120/h IP kohta). Loe sealt, mis päris telefonis juhtub.
+- Häälte ettegenereerimise cron parandatud (enne käivitus valesti: bash -lc ilma jutumärkideta) → /usr/bin/python3 kokoro/gen_voices.py.
+- Portreed: AI Horde allalaadimine ja käivitamine majutusest blokeeris auto-mode (anonüümne võti tundus „credential“) – vaja omaniku otsest luba või Maci ~/Pictures/ai kausta.

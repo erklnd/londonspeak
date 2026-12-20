@@ -19,3 +19,11 @@ if(typeof studioHome==='function'){const sh9=studioHome;studioHome=function(){sh
   h.insertAdjacentHTML('afterbegin',`<div class="t9-hero">${avImg(v,'t9-big',true)}<div><div class="cap">Sinu õpetaja</div><b>${esc(TEACH9[v])}</b><button class="play" id="t9ch">Vaheta õpetajat</button></div></div>`);
   $('#t9ch').onclick=()=>{vTab='en';showVoices()}}}
 const render10=render;render=function(){render10();const v=curT9();if(!v)return;const h=$('.voicehero');if(h&&!h.querySelector('.t9-big')){h.classList.add('t9h');h.insertAdjacentHTML('afterbegin',avImg(v,'t9-big t9-r',true))}};
+/* diagnostika: telefoni heli-, mikrofoni- ja skriptivead lähevad serverisse (ainult tehniline info, mitte kõne ega tekst) */
+let dg9=0;const diag9=(ev,d)=>{if(++dg9>40)return;try{navigator.sendBeacon('api.php?a=clog',JSON.stringify({ev,d:String(d||'').slice(0,300),v:(document.querySelector('script[src*="av.js"]')||{}).src?.split('v=')[1]||'',ua:navigator.userAgent.slice(0,160),sr:!!SR,stt:!!STT_READY,en:!!EN_READY}))}catch(e){}};
+addEventListener('error',e=>diag9('js',(e.message||'')+' @'+(e.filename||'').split('/').pop()+':'+e.lineno));
+addEventListener('unhandledrejection',e=>diag9('promise',e.reason&&(e.reason.name+': '+e.reason.message)));
+AU.addEventListener('error',()=>diag9('audio',(AU.error&&AU.error.code)+' '+AU.src.split('?')[1]));
+if(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia){const gm=navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);navigator.mediaDevices.getUserMedia=c=>gm(c).then(s=>{diag9('mic-ok','');return s},e=>{diag9('mic',e&&e.name+': '+e.message);throw e})}else diag9('mic','getUserMedia puudub');
+document.addEventListener('click',e=>{const b=e.target.closest('[data-vp],#hfb,#mic,#micc,.play');if(b)diag9('tap',(b.id||b.dataset.vp||b.textContent||'').trim().slice(0,30))},true);
+const toast9=toast;toast=function(m,...a){diag9('toast',m);return toast9(m,...a)};

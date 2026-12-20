@@ -137,7 +137,7 @@ function strs(mixed $arr, int $n, int $len): array {
 }
 
 $isPost = ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST';
-if ($isPost && !hash_equals($csrf, (string)($_SERVER['HTTP_X_CSRF'] ?? ''))) out(['error' => 'csrf'], 403);
+if ($isPost && $a !== 'clog' && !hash_equals($csrf, (string)($_SERVER['HTTP_X_CSRF'] ?? ''))) out(['error' => 'csrf'], 403);
 $hasKey = !empty($CFG['anthropic_key']);
 
 switch ($a) {
@@ -296,6 +296,15 @@ case 'state': {
     header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store');
     echo (string)q('SELECT json FROM state WHERE user_id = ?', [$id])->fetchColumn() ?: '{}';
     exit;
+}
+
+case 'clog': { // kliendi tehniline diagnostika (heli, mikrofon, skriptivead) – ainult omaniku silmadele
+    if (!$isPost) out(['error' => 'POST'], 405);
+    rl('clog:' . ip(), 120, 3600);
+    $l = "$PRIV/client.log"; if (is_file($l) && filesize($l) > 1000000) rename($l, "$l.1");
+    $raw = mb_substr((string)file_get_contents('php://input', false, null, 0, 2000), 0, 1200);
+    file_put_contents($l, gmdate('c') . ' u' . (int)$uid . ' ' . preg_replace('/[\r\n]+/', ' ', $raw) . "\n", FILE_APPEND | LOCK_EX);
+    out(['ok' => true]);
 }
 
 case 'tts': { // lubatud ka külalisele
