@@ -69,3 +69,11 @@
 - Testid ajutises kataloogis. python3 tests/e2e.py andis arenduse käigus 316 korras kontrolli, veateateid 0 (Chromium, mobiil ja arvuti, test-AI, PHP 8.4). python3 tests/course.py kontrollis 120 tunni avamist, viis 20 küsimusega eksamit, tunnistusi ning simuleeritud PCM-sisendit. Vajadusel CHROMIUM keskkonnamuutuja. Päris saidil proovitud demo, tund, A1 eksami avamine ja Mia häälevalik. Kolm erinevat WAV-i kinnitatud.
 - VPS-i paigaldus on omaniku teha. Enne seda on kasutusel brauseri et-EE/en-US tuvastus. vps-stt.txt varundab teenuse koodi, lisab Flaskile /stt, saadab diagnostika vpslog.php-le ja aktiveerib serverituvastuse pärast kontrolli. nginx ja teised projektid jäävad muutmata. Enne sudo käivitust kontrollida SHA-256. Paigaldus ei ole päris VPS-il katsetatud.
 - Kohalik krüpteeritud PHP → Flask → whisper.cpp (AVX väljas) inglise proov 1,20 s. Eesti base-q5_1 tuvastuses esines olulisi sõnavigu. Kontrollida omaniku kõnega ja vajadusel asendada eesti mudel. Päris AI vastused, katkestamine, iOS Safari, rakendusesisene veebivaade ja Android ootavad seadmetesti. iOS/Android on veebiversioonid.
+
+## v31 (2026-12-20, Claude)
+- v30 üle kontrollitud: e2e 316 ja course.py läbisid; live'is telefonivaates läbi klõpsatud demo algus → sisseelamine → avaleht → esimene tund (korras).
+- Tunnid ja hääldus kasutavad nüüd sama serveripoolset kõnetuvastust nagu vestlus (voice.js `listen` ümbris, `srvMic`, `canSpeak` ei nõua enam brauseri SpeechRecognitioni). Lülitub sisse alles siis, kui `me.stt` on true.
+- Mia vastus: järgmised laused tehakse serveris valmis esimese lause ajal (vähem pause lausete vahel).
+- course.py: lisatud tunni rääkimisharjutus serverituvastusega.
+- OOTAB OMANIKKU: VPS-is `curl -fsSL https://snb.ee/londonspeak/vps-stt.txt | sudo bash` (skript Claude'i poolt läbi loetud, live = repo, sha256 d87d8a09…). Seni `stt:false` → brauseri kõnetuvastus.
+- Kontrollimata: päris VPS-i tuvastuse kiirus ja täpsus, iPhone.

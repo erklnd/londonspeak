@@ -113,6 +113,8 @@ function voiceCall(name,deliver){
         if(!['mari','liivika','külli','vesta'].includes(prev))S.set.etV='mari';
         const first=sayEt(estonian);S.set.etV=prev;await first;
       }
+      // järgmised laused tehakse serveris valmis juba esimese lause ajal, et vahele ei tekiks pausi
+      if(typeof EN_READY!=='undefined'&&EN_READY&&teacherVoices[_vo])parts.slice(1,6).forEach(l=>{const t=l.trim();fetch('api.php?a=tts&v=en&t='+encodeURIComponent(t.includes(' ')?t:t.toLowerCase())+'&voice='+_vo).catch(()=>{})});
       for(const line of parts){
         if(play!==id)break;
         await sayEn(line);
@@ -124,3 +126,66 @@ function voiceCall(name,deliver){
   return {toggle,language,paint,speak,think(on){waiting=on;if(on){pauseNative();cut();clear()}else nativeListen();paint()},
     destroy(){document.removeEventListener('visibilitychange',hide);stop();cut()}};
 }
+
+/* tunnid ja hääldus: sama serveripoolne kõnetuvastus nagu vestluses, ei sõltu brauseri kõnetuvastusest */
+const srvMic=()=>typeof STT_READY!=='undefined'&&STT_READY&&!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia);
+let mic9=null,micT9=0;
+async function micOpen9(){
+  clearTimeout(micT9);if(mic9)return mic9;
+  const ctx=new (window.AudioContext||window.webkitAudioContext)(),resumed=ctx.resume().catch(()=>{});
+  const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1}});
+  await resumed;
+  const source=ctx.createMediaStreamSource(stream),node=ctx.createScriptProcessor(2048,1,1);
+  source.connect(node);node.connect(ctx.destination);
+  return mic9={ctx,stream,source,node};
+}
+function micClose9(){
+  clearTimeout(micT9);const m=mic9;mic9=null;if(!m)return;
+  m.node.onaudioprocess=null;try{m.node.disconnect();m.source.disconnect()}catch{}
+  m.stream.getTracks().forEach(t=>t.stop());m.ctx.close().catch(()=>{});
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)micClose9()});
+const listen9=listen;
+listen=function(onI){
+  if(!srvMic())return listen9(onI);
+  return new Promise(async res=>{
+    stopAudio();
+    let done=false,frames=[],len=0,hot=0,quiet=0,active=false,floor=.003,total=0,ctrl=null;
+    const end=v=>{
+      if(done)return;done=true;if(mic9)mic9.node.onaudioprocess=null;ctrl&&ctrl.abort();
+      if(rec===handle)rec=null;if(recEnd===stopper)recEnd=null;
+      micT9=setTimeout(micClose9,90000);res(v||[]);
+    };
+    const handle={abort(){end([])}},stopper=()=>end([]);rec=handle;recEnd=stopper;
+    let m;
+    try{m=await micOpen9()}
+    catch(e){micDead=true;toast(e&&e.name==='NotAllowedError'?'Mikrofon on keelatud – luba see brauseri seadetes. Jätkame ilma rääkimata.':'Mikrofoni ei saa kasutada – jätkame ilma rääkimata.');return end([])}
+    if(done)return;
+    const rate=m.ctx.sampleRate;
+    async function send(data){
+      onI&&onI('Tuvastan…');ctrl=new AbortController();const t=setTimeout(()=>ctrl.abort(),18000);
+      try{
+        const r=await fetch('api.php?a=stt&lang=en',{method:'POST',headers:{'Content-Type':'audio/wav','X-CSRF':CSRF},body:data,signal:ctrl.signal});
+        const j=r.ok?await r.json():null,tx=j&&j.text?j.text.trim():'';
+        if(!r.ok&&!done)toast('Kõnetuvastus ei vastanud. Proovi uuesti.');
+        end(tx?[tx]:[]);
+      }catch(e){if(!done){toast('Kõnetuvastus ei vastanud. Proovi uuesti.');end([])}}
+      finally{clearTimeout(t)}
+    }
+    m.node.onaudioprocess=e=>{
+      if(done)return;
+      const input=e.inputBuffer.getChannelData(0),dt=input.length/rate;
+      let en=0;for(const x of input)en+=x*x;
+      const rms=Math.sqrt(en/input.length),loud=rms>Math.max(.014,floor*3);
+      total+=dt;if(!active&&!loud)floor=Math.min(.016,.95*floor+.05*rms);
+      frames.push(input.slice());len+=dt;
+      if(!active){
+        hot=loud?hot+dt:0;
+        if(len>.4){frames.shift();len-=dt}
+        if(hot>=.09)active=true;else{if(total>8)end([]);return}
+      }
+      quiet=loud?0:quiet+dt;
+      if(quiet>=.9||len>=14){m.node.onaudioprocess=null;send(voiceWav(frames,rate))}
+    };
+  });
+};
