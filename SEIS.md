@@ -80,3 +80,7 @@
 
 ## v32 (2026-12-20)
 - Demo: iga lehe avamine ja värskendus algab algusest (demoReset tühjendab alati); konto loomisel sama külastuse edenemine tuleb endiselt kaasa. e2e 316. Live v32, varukoopia …-20261220-v31.
+
+## v33 (2026-12-20)
+- Uus tasemetest sisseelamisel (place.js): 5 sõnavara + 3 kuulamist + 3 tõlkimist + 2 hääldust (kui mikrofon töötab), kohandub; tulemuseleht taseme, CEFR-skaala ja oskuste ribadega; S.place. Vana 12 küsimusega test asendatud. e2e 322. Live v33, varukoopia …-20261220-v32.
+- Mikrofon tundides ei tööta omaniku iPhone-i brauseris seni, kuni VPS-is pole käivitatud vps-stt.txt (stt:false).

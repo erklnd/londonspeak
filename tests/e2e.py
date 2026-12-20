@@ -57,10 +57,17 @@ with sync_playwright() as p:
         pg.fill('#ae','test@example.test');pg.fill('#ap','x');pg.click('#asub');pg.wait_for_function("document.querySelector('#amsg').textContent.length>3");chk('Vale' in pg.inner_text('#amsg'),'vale login')
         pg.click('[data-am=register]');pg.fill('#an','Testi Kasutaja');pg.fill('#ae','test@example.test');pg.fill('#ap',TPW);pg.click('#asub')
         pg.wait_for_selector('.ob h1');chk('Tere, Testi' in pg.content(),'nimi tervituses');pg.screenshot(path=f'{SH}/{name}-onb.png')
-        pg.click('#n');pg.click('#n');pg.click('#t')  # tasemetest
-        for i in range(12):
-            pg.wait_for_selector('.choice');pg.locator('.choice').first.click();time.sleep(.45)
-        pg.wait_for_selector('#n');pg.screenshot(path=f'{SH}/{name}-plan.png');pg.click('#n')
+        pg.click('#n');pg.click('#n');pg.wait_for_selector('.pl-row');chk(pg.locator('.pl-row').count()==4,'tasemetesti tutvustus: 4 osa');pg.screenshot(path=f'{SH}/{name}-place-intro.png');pg.click('#t')  # tasemetest
+        for i in range(30):
+            if pg.locator('.pl-ring').count(): break
+            pg.wait_for_selector('.pl .choice, #sk, .pl-ring')
+            if pg.locator('#sk').count():
+                pg.screenshot(path=f'{SH}/{name}-place-pron.png');pg.click('#sk')
+            elif pg.locator('.pl .choice').count():
+                if i in (0,6,9): pg.screenshot(path=f'{SH}/{name}-place{i}.png')
+                pg.evaluate("document.querySelectorAll('.pl .choice')[OB.pl.q.ok].click()");time.sleep(.5)
+        pg.wait_for_selector('.pl-ring');chk(pg.evaluate("S.place&&S.place.L==='C1'&&S.place.voc===5&&S.place.lis===3&&S.place.tr===3&&S.level==='C1'"),'tasemetest: kõik õiged → C1, oskused salvestatud');pg.screenshot(path=f'{SH}/{name}-place-res.png')
+        pg.click('#a1');pg.wait_for_selector('#n');chk(pg.evaluate("S.level")=='A1','tulemuse järel saab valida A1');pg.screenshot(path=f'{SH}/{name}-plan.png');pg.click('#n')
         seen=set();n=0
         while answer(pg,name,seen): n+=1;chk(n<120,'tund ei lõppe')
         pg.screenshot(path=f'{SH}/{name}-finish.png');chk(pg.locator('#fin5').count()==1 and 'test' in pg.inner_text('#fin'),'tunni lõpus pakutakse testi');pg.click('#fin5')
