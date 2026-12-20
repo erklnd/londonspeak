@@ -263,8 +263,8 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if
   applyTheme();render();if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
   let d0=ymd();setInterval(()=>{if(ymd()!==d0){d0=ymd();if(tab==='home'&&sesClosed()&&S.onb)render()}},60000)})();
 
-/* demo (ilma kontota): iga uus külastus algab puhtalt lehelt; sama vahelehe värskendus jätkab */
-function demoReset(){try{if(sessionStorage.getItem('ls.demo'))return;sessionStorage.setItem('ls.demo','1');Object.keys(localStorage).filter(k=>k.startsWith('londonspeak.guest')).forEach(k=>localStorage.removeItem(k));localStorage.removeItem('ls.noguest')}catch(e){}}
+/* demo (ilma kontota): iga lehe avamine ja värskendus algab puhtalt lehelt – eelmise külastaja testid ja saavutused ei jää ette */
+function demoReset(){try{Object.keys(localStorage).filter(k=>k.startsWith('londonspeak.guest')).forEach(k=>localStorage.removeItem(k));localStorage.removeItem('ls.noguest');sessionStorage.removeItem('ls.demo')}catch(e){}}
 
 function practiceIcon30(key){
   const paths={

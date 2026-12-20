@@ -77,3 +77,6 @@
 - course.py: lisatud tunni rääkimisharjutus serverituvastusega.
 - OOTAB OMANIKKU: VPS-is `curl -fsSL https://snb.ee/londonspeak/vps-stt.txt | sudo bash` (skript Claude'i poolt läbi loetud, live = repo, sha256 d87d8a09…). Seni `stt:false` → brauseri kõnetuvastus.
 - Kontrollimata: päris VPS-i tuvastuse kiirus ja täpsus, iPhone.
+
+## v32 (2026-12-20)
+- Demo: iga lehe avamine ja värskendus algab algusest (demoReset tühjendab alati); konto loomisel sama külastuse edenemine tuleb endiselt kaasa. e2e 316. Live v32, varukoopia …-20261220-v31.
