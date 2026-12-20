@@ -99,3 +99,11 @@
 - v38: registreerimine = kasutajanimi + parool (e-post valikuline, ainult taastamiseks; saab lisada Seadetes; api `email`). Sisselogimine kasutajanime või e-postiga. E-posti kinnitust enam pole (user_version 2). Iseloom „Vestluskaaslane" (soe, emotsioonidele reageeriv, kõik argiteemad; mitte romantiline ega seksuaalne). „Jaga linki" Seadetes.
 - e2e 340, course.py OK. Testid: `https_proxy=http://127.0.0.1:9 python3 tests/e2e.py`. Live v38, varukoopia …-20261220-v36, ls.sqlite.bak-20261220.
 - TEGEMATA: realistlikud näod/videoavatarid; käed-vabad autorežiim sõltub VPS-i kõnetuvastusest (vps-stt.txt jooksutamata).
+
+## v39 (2026-12-20)
+- Tekstid kogu äpis ümber kirjutatud (agent): punktid „X punkti Y-st“, „umbes N minutit“, ilma ·, ~, ; ja dekoratiivsete emojideta; api.php veateated inimlikumaks.
+- CSS viimistlus (agent, katkes limiidi tõttu; tehtud osa testitud ja üle vaadatud).
+- Rääkimisharjutus ja tasemetesti hääldus: kuni 3 katset, enne kui loetakse veaks (tuvastus võib aktsendi tõttu eksida); loeb parim tulemus.
+- „Korda aeglaselt“ ei kata tasemetesti tulemust. Versiooninumber seadetest eemaldatud.
+- e2e 340, course OK. Live v39, varukoopia …-20261220-v38.
+- Avatarid: tasuta pilditeenused (pollinations, AI Horde) blokeeritud/ülekoormatud konteineri võrgust; vaja Jacki Maci ~/Pictures/ai kausta ühendust.

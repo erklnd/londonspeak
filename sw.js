@@ -1,5 +1,5 @@
-const V='ls-v38';
-self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(['./','index.html','app.css?v=38','app.js?v=38','app2.js?v=38','voice.js?v=38','app3.js?v=38','app4.js?v=38','app5.js?v=38','place.js?v=38','goals.json?v=38','content.json?v=38','content2.json?v=38','content3.json?v=38','glossary.json?v=38','glossary2.json?v=38','glossary3.json?v=38','stories.json?v=38','manifest.json','icon.svg','icon-180.png']).catch(()=>{})));self.skipWaiting()});
+const V='ls-v39';
+self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(['./','index.html','app.css?v=39','app.js?v=39','app2.js?v=39','voice.js?v=39','app3.js?v=39','app4.js?v=39','app5.js?v=39','place.js?v=39','goals.json?v=39','content.json?v=39','content2.json?v=39','content3.json?v=39','glossary.json?v=39','glossary2.json?v=39','glossary3.json?v=39','stories.json?v=39','manifest.json','icon.svg','icon-180.png']).catch(()=>{})));self.skipWaiting()});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==V&&x!=='ls-tts').map(x=>caches.delete(x)))));self.clients.claim()});
 self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(e.request.method!=='GET'||u.origin!==location.origin)return;
   if(u.searchParams.get('a')==='tts'){e.respondWith(caches.open('ls-tts').then(async c=>{const h=await c.match(e.request);if(h)return h;const r=await fetch(e.request);if(r.ok)c.put(e.request,r.clone());return r}));return}

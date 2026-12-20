@@ -54,7 +54,7 @@ with sync_playwright() as p:
         chk('tänast tundi' in pg.inner_text('#go') and 'min' in pg.inner_text('#go small') and pg.locator('.view .btn:not(.sec):not(.ghost)').count()==1,'avalehel üks kuldne peanupp, mis ütleb, mida käivitab');chk(pg.locator('.view #xpnow').count()==0 and 'Uued laused täna' in pg.inner_text('.day5'),'XP ainult päiskaardil, päeva kvoot selgelt nimetatud')
         pg.click('[data-act=noguest]');chk(pg.locator('[data-act=mkacc]').count()==0 and pg.evaluate("localStorage.getItem('ls.noguest')")=='1','külalise riba saab sulgeda');pg.click('[data-t=me]');chk(pg.locator('[data-act=mkacc]').count()==1,'konto loomine jääb seadetesse');pg.click('[data-t=home]')
         pg.evaluate("localStorage.clear()");pg.reload();pg.wait_for_selector('#af')
-        pg.fill('#ae','test@example.test');pg.fill('#ap','x');pg.click('#asub');pg.wait_for_function("document.querySelector('#amsg').textContent.length>3");chk('Vale' in pg.inner_text('#amsg'),'vale login')
+        pg.fill('#ae','test@example.test');pg.fill('#ap','x');pg.click('#asub');pg.wait_for_function("document.querySelector('#amsg').textContent.length>3");chk('ei klapi' in pg.inner_text('#amsg'),'vale login')
         pg.click('[data-am=register]');pg.fill('#an','Testi Kasutaja');pg.fill('#ae','test@example.test');pg.fill('#ap',TPW);pg.click('#asub')
         pg.wait_for_selector('.ob h1');chk('Tere, Testi' in pg.content(),'nimi tervituses');pg.screenshot(path=f'{SH}/{name}-onb.png')
         pg.click('#n');pg.click('#n');pg.wait_for_selector('.pl-row');chk(pg.locator('.pl-row').count()==4,'tasemetesti tutvustus: 4 osa');pg.screenshot(path=f'{SH}/{name}-place-intro.png');pg.click('#t')  # tasemetest
@@ -78,7 +78,7 @@ with sync_playwright() as p:
             pg.click(f'[data-t={t}]');time.sleep(.3);pg.screenshot(path=f'{SH}/{name}-{t}.png',full_page=True)
         pg.click('[data-t=path]');pg.locator('.node.cur .nb').click();pg.wait_for_selector('#ust');pg.wait_for_timeout(450);pg.screenshot(path=f'{SH}/{name}-unit.png');pg.click('#ust');pg.wait_for_selector('.en .tw');pg.locator('.en .tw').first.click();pg.wait_for_selector('#pop');pg.screenshot(path=f'{SH}/{name}-pop.png');pg.click('#sx')
         pg.click('#gram');pg.wait_for_selector('.stage .card');pg.click('#sx')
-        pg.click('[data-act=stories]');pg.locator('[data-st]').first.click();pg.wait_for_selector('.story .tw');pg.click('#stp');pg.locator('.story .tw').nth(3).click();pg.wait_for_selector('#pop');chk('—' not in pg.inner_text('#pop'),'loo sõna tõlgitud');pg.screenshot(path=f'{SH}/{name}-story.png');pg.mouse.click(5,300)
+        pg.click('[data-act=stories]');pg.locator('[data-st]').first.click();pg.wait_for_selector('.story .tw');pg.click('#stp');pg.locator('.story .tw').nth(3).click();pg.wait_for_selector('#pop');chk('pole põhisõnastikus' not in pg.inner_text('#pop'),'loo sõna tõlgitud');pg.screenshot(path=f'{SH}/{name}-story.png');pg.mouse.click(5,300)
         for i in range(3): pg.locator(f'[data-q="{i}"]').first.click()
         pg.click('#stf');chk(pg.evaluate("!!S.cards['st:s1']"),'lugu läbitud')
         miss=pg.evaluate("(()=>{const m=new Set();Object.values(ITEM).forEach(it=>(it.en.match(/[A-Za-z][A-Za-z']*/g)||[]).forEach(w=>{if(!gloss(w))m.add(w)}));return [...m]})()");chk(len(miss)==0,'kõik sõnad sõnastikus: '+' '.join(miss[:20]))

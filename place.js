@@ -10,11 +10,11 @@ const plWrap=(inner,foot)=>{scrollTo(0,0);$('#app').innerHTML=`<div class="ob vi
 
 function plIntro(){
   const mic=canSpeak();
-  plWrap(`<div class="cap">Samm 2/3</div><h1 style="margin-top:8px">Selgitame välja sinu taseme</h1>
-    <p class="mut" style="font-size:17px;margin-top:10px">Lühike test näitab, kust alustada – et sa ei kordaks seda, mida juba oskad, ega jääks hätta liiga raskega.</p>
-    <div class="card pl-list">${PLP.map(([k,t,,n])=>`<div class="pl-row${k==='pron'&&!mic?' off':''}"><span class="pl-ic">${plIc(k)}</span><div class="grow"><b>${t}</b><div class="sm mut">${k==='pron'?(mic?n+' lauset mikrofoniga':'jääb vahele – mikrofon pole kasutatav'):n+' küsimust'}</div></div></div>`).join('')}</div>
-    <div class="sm mut" style="margin-top:14px">Umbes 3 minutit. Kui sa vastust ei tea, vali „Ei tea“ – test kohandub sinu järgi ja arvamine teeb tulemuse ebatäpseks.</div>`,
-    `<button class="btn" id="t">Alusta testi</button><button class="btn ghost" id="z" style="margin-top:6px">Olen algaja – alustan A1-st</button>`);
+  plWrap(`<div class="cap">2. samm 3-st</div><h1 style="margin-top:8px">Selgitame välja sinu taseme</h1>
+    <p class="mut" style="font-size:17px;margin-top:10px">Lühike test näitab, kust sul on kõige parem alustada. Nii ei pea sa kordama seda, mida juba oskad.</p>
+    <div class="card pl-list">${PLP.map(([k,t,,n])=>`<div class="pl-row${k==='pron'&&!mic?' off':''}"><span class="pl-ic">${plIc(k)}</span><div class="grow"><b>${t}</b><div class="sm mut">${k==='pron'?(mic?n+' lauset mikrofoniga':'Jääb vahele, sest mikrofoni ei saa praegu kasutada'):n+' küsimust'}</div></div></div>`).join('')}</div>
+    <div class="sm mut" style="margin-top:14px">Test võtab umbes 3 minutit. Kui sa vastust ei tea, vali julgelt „Ei tea“. Huupi pakkumine teeb tulemuse ebatäpseks.</div>`,
+    `<button class="btn" id="t">Alusta testi</button><button class="btn ghost" id="z" style="margin-top:6px">Olen algaja, alustan algusest</button>`);
   $('#z').onclick=()=>finishOB('A1');
   $('#t').onclick=()=>{unlock();const plan=[];for(const[k,,,n]of PLP){if(k==='pron'&&!canSpeak())continue;for(let j=0;j<n;j++)plan.push(k)}
     OB.pl={i:0,li:1,tr:[],res:{voc:[],lis:[],tr:[],pron:[]},used:new Set(),q:null,plan};OB.step=3;onboarding()};
@@ -32,18 +32,20 @@ function plShow(){
   const P=OB.pl,plan=P.plan;if(P.i>=plan.length)return plDone();
   const k=plan[P.i],part=PLP.find(p=>p[0]===k),kinds=[...new Set(plan)],q=P.q||(P.q=plQ(k,LEVELS[P.li])),it=q.it;
   const head=`<div class="pl-top"><button class="x" id="plx" aria-label="Katkesta test">✕</button><div class="prog"><i style="width:${P.i/plan.length*100}%"></i></div><span class="pl-n">${P.i+1}/${plan.length}</span></div>
-    <div class="pl-part"><span class="pl-ic sm5">${plIc(k)}</span>Osa ${kinds.indexOf(k)+1}/${kinds.length} · ${part[1]}</div><h2 class="pl-how">${part[2]}</h2>`;
+    <div class="pl-part"><span class="pl-ic sm5">${plIc(k)}</span>${part[1]}</div><h2 class="pl-how">${part[2]}</h2>`;
   if(k==='pron'){
     plWrap(head+`<div class="card pl-say"><div class="pl-en">${esc(it.en)}</div><div class="et">${esc(it.et)}</div></div><div style="margin-top:12px"><button class="play" id="pl">Kuula</button><button class="play" id="pls">Aeglaselt</button></div>`,
       `<div class="heard" id="hd"></div><div class="score" id="sc"></div><button class="mic" id="mic" aria-label="Räägi">${MIC}</button><div class="sm mut" id="plm" style="text-align:center;margin:-2px 0 12px">Vajuta ja ütle lause</div><button class="btn ghost" id="sk">Jäta hääldus vahele</button>`);
     $('#pl').onclick=()=>{stopListen();sayEn(it.en)};$('#pls').onclick=()=>{stopListen();sayEn(it.en,.6)};sayEn(it.en);
     const skip=()=>{stopListen();P.plan=P.plan.filter((x,j)=>j<P.i||x!=='pron');P.q=null;onboarding()};$('#sk').onclick=skip;
-    let empty=0;$('#mic').onclick=async()=>{if(rec){stopListen();return}const m=$('#mic'),hd=$('#hd'),my=P.i;m.classList.add('rec');hd.innerHTML='<span class="mut">Kuulan…</span>';$('#plm').textContent='Räägi nüüd. Lõpetan ise, kui vaikseks jääd.';
+    let empty=0,tries=0,best=0;$('#mic').onclick=async()=>{if(rec){stopListen();return}const m=$('#mic'),hd=$('#hd'),my=P.i;m.classList.add('rec');hd.innerHTML='<span class="mut">Kuulan…</span>';$('#plm').textContent='Räägi nüüd. Lõpetan ise, kui vaikseks jääd.';
       const alts=await listen(t=>{const h=$('#hd');if(h&&my===P.i)h.textContent=t});if(my!==P.i||!$('#mic'))return;m.classList.remove('rec');$('#plm').textContent='Vajuta ja ütle lause';
       if(micDead)return skip();
-      if(!alts||!alts.length){hd.innerHTML='<span class="mut">Ei kuulnud. Proovi uuesti või jäta vahele.</span>';if(++empty>=2)$('#sk').classList.remove('ghost');return}
-      const r=score(it.en,alts);hd.innerHTML=opsHtml(r.ops);$('#sc').innerHTML=`<span style="color:var(--${r.sc>=.7?'ok':'mut'})">${Math.round(r.sc*100)}%${r.sc>=.9?' · väga selge':r.sc>=.7?' · arusaadav':''}</span>`;
-      P.res.pron.push(r.sc);r.sc>=.7?sfx.ok():sfx.tap();m.disabled=true;setTimeout(()=>{if(my===P.i)plNext(r.sc>=.7,false)},1400)};
+      if(!alts||!alts.length){hd.innerHTML='<span class="mut">Ei kuulnud sind. Proovi uuesti või jäta vahele.</span>';if(++empty>=2)$('#sk').classList.remove('ghost');return}
+      const r=score(it.en,alts);hd.innerHTML=opsHtml(r.ops);$('#sc').innerHTML=`<span style="color:var(--${r.sc>=.7?'ok':'mut'})">${Math.round(r.sc*100)}%${r.sc>=.9?', väga selge':r.sc>=.7?', arusaadav':''}</span>`;
+      tries++;best=Math.max(best,r.sc);   // kuni kolm katset: tuvastus võib aktsendi tõttu eksida, loeb parim tulemus
+      if(r.sc<.7&&tries<3){sfx.tap();$('#plm').textContent=tries===1?'Ei saanud päris täpselt aru. Ütle sama lause veel kord, rahulikult.':'Proovi veel üks kord. Enne võid lause uuesti kuulata.';return}
+      P.res.pron.push(best);best>=.7?sfx.ok():sfx.tap();m.disabled=true;setTimeout(()=>{if(my===P.i)plNext(best>=.7,false)},1400)};
   }else{
     const body=k==='lis'?`<div style="text-align:center;margin-top:8px"><button class="bigplay" id="pl" aria-label="Kuula uuesti">🔊</button><div class="sm mut" style="margin-top:8px">Vajuta, et kuulata uuesti</div></div>`
       :k==='tr'?`<div class="pl-q">${esc(it.et)}</div>`:`<div class="pl-q">${esc(it.en)}</div><button class="play" id="pl">Kuula</button>`;
@@ -64,14 +66,14 @@ function plDone(){
   const cnt=k=>P.res[k].filter(Boolean).length,pr=P.res.pron.length?Math.round(P.res.pron.reduce((a,b)=>a+b,0)/P.res.pron.length*100):null;
   S.level=L;S.goal=OB.goal;S.startIdx=Math.max(0,C.units.findIndex(u=>u.level===L));S.set.newPerDay=OB.goal>=130?15:10;
   S.place={L,d:ymd(),voc:cnt('voc'),lis:cnt('lis'),tr:cnt('tr'),pron:pr};
-  const u=C.units[S.startIdx],row=(k,name,val,max)=>`<div class="pl-sk"><span class="pl-ic sm5">${plIc(k)}</span><div class="grow"><div class="pl-skh"><b>${name}</b><span>${val==null?'hindamata':max?val+' / '+max:val+'%'}</span></div><div class="pl-bar"><i style="width:${val==null?0:max?val/max*100:val}%"></i></div></div></div>`;
+  const u=C.units[S.startIdx],row=(k,name,val,max)=>`<div class="pl-sk"><span class="pl-ic sm5">${plIc(k)}</span><div class="grow"><div class="pl-skh"><b>${name}</b><span>${val==null?'Hindamata':max?val+' õiget '+max+'-st':val+'%'}</span></div><div class="pl-bar"><i style="width:${val==null?0:max?val/max*100:val}%"></i></div></div></div>`;
   plWrap(`<div class="cap">Sinu tulemus</div>
     <div class="pl-res"><div class="pl-ring"><b>${L}</b><span>tase</span></div><div class="grow"><h1>${LVN[L]}</h1><p class="mut">${PLD[L]}</p></div></div>
     <div class="pl-scale">${LEVELS.map(x=>`<span class="${x===L?'on':LEVELS.indexOf(x)<LEVELS.indexOf(L)?'past':''}">${x}</span>`).join('')}</div>
     <div class="card"><h3 style="margin-bottom:6px">Oskused testi põhjal</h3>${row('voc','Sõnavara',cnt('voc'),P.res.voc.length)+row('lis','Kuulamine',cnt('lis'),P.res.lis.length)+row('tr','Tõlkimine',cnt('tr'),P.res.tr.length)+row('pron','Hääldus',pr,0)}
-      <div class="xs mut" style="margin-top:10px">Küsimused läksid õigete vastuste järel raskemaks, seega näitavad arvud õigeid vastuseid sinu taseme küsimustes.</div></div>
-    <div class="card flat" style="margin-top:12px"><b>Alustad tunnist „${esc(u.title)}“ (${L}).</b><div class="sm mut" style="margin-top:4px">Kõik tunnid on avatud: Õpirajal saad igal ajal valida lihtsama või raskema tunni.</div></div>`,
-    `<button class="btn" id="n">Alusta õppimist</button><button class="btn ghost" id="a1" style="margin-top:6px">Alustan siiski päris algusest (A1)</button>`);
+      <div class="xs mut" style="margin-top:10px">Iga õige vastuse järel läksid küsimused raskemaks. Arvud näitavad, kui hästi sul läks just sinu taseme küsimustega.</div></div>
+    <div class="card flat" style="margin-top:12px"><b>Alustad tunnist „${esc(u.title)}“.</b><div class="sm mut" style="margin-top:4px">Kõik tunnid on avatud. Õpirajalt saad igal ajal valida lihtsama või raskema tunni.</div></div>`,
+    `<button class="btn" id="n">Alusta õppimist</button><button class="btn ghost" id="a1" style="margin-top:6px">Alustan siiski päris algusest</button>`);
   sfx.win&&sfx.win();
   $('#n').onclick=()=>{S.onb=true;save();render();startUnit(curUnit().id,true)};
   $('#a1').onclick=()=>finishOB('A1');

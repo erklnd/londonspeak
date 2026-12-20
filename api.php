@@ -67,7 +67,7 @@ function rl(string $k, int $max, int $win): void {
     $now = time();
     if (random_int(1, 50) === 1) q('DELETE FROM rl WHERE t < ?', [$now - 86400]);
     if ((int)q('SELECT COUNT(*) FROM rl WHERE k = ? AND t > ?', [$k, $now - $win])->fetchColumn() >= $max)
-        out(['error' => 'rate', 'msg' => 'Liiga palju katseid. Proovi mõne aja pärast uuesti.'], 429);
+        out(['error' => 'rate', 'msg' => 'Katseid on olnud liiga palju. Proovi mõne minuti pärast uuesti.'], 429);
     q('INSERT INTO rl(k, t) VALUES(?, ?)', [$k, $now]);
 }
 function ip(): string { return (string)($_SERVER['REMOTE_ADDR'] ?? '0'); }
@@ -187,11 +187,11 @@ case 'register': {
     $email = mb_strtolower(trim((string)($b['email'] ?? '')));
     $pw = (string)($b['password'] ?? '');
     // lihtne registreerimine: kasutajanimi + parool; e-post on valikuline ja ainult parooli taastamiseks
-    if (mb_strlen($name) < 2 || mb_strlen($name) > 30 || !preg_match('/^[\p{L}\p{N} ._\-]+$/u', $name) || str_contains($name, '@')) out(['error' => 'bad', 'msg' => 'Kasutajanimi: 2–30 märki (tähed, numbrid, tühik, punkt või kriips).'], 400);
-    if ($email !== '' && (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 190)) out(['error' => 'bad', 'msg' => 'E-posti aadress ei ole korrektne. Võid selle ka tühjaks jätta.'], 400);
-    if (strlen($pw) < 6 || strlen($pw) > 200) out(['error' => 'bad', 'msg' => 'Parool peab olema vähemalt 6 märki.'], 400);
+    if (mb_strlen($name) < 2 || mb_strlen($name) > 30 || !preg_match('/^[\p{L}\p{N} ._\-]+$/u', $name) || str_contains($name, '@')) out(['error' => 'bad', 'msg' => 'Kasutajanimes võib olla 2 kuni 30 märki. Sobivad tähed, numbrid, tühik, punkt ja kriips.'], 400);
+    if ($email !== '' && (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 190)) out(['error' => 'bad', 'msg' => 'See e-posti aadress ei tundu õige. Paranda see või jäta väli tühjaks.'], 400);
+    if (strlen($pw) < 6 || strlen($pw) > 200) out(['error' => 'bad', 'msg' => 'Parool peab olema vähemalt 6 märki pikk.'], 400);
     if (nameId($name)) out(['error' => 'exists', 'msg' => 'See kasutajanimi on juba võetud. Vali teine või logi sisse.'], 409);
-    if ($email !== '' && q('SELECT 1 FROM users WHERE email = ?', [$email])->fetchColumn()) out(['error' => 'exists', 'msg' => 'Selle e-postiga konto on juba olemas. Logi sisse.'], 409);
+    if ($email !== '' && q('SELECT 1 FROM users WHERE email = ?', [$email])->fetchColumn()) out(['error' => 'exists', 'msg' => 'Selle e-postiga konto on juba olemas. Proovi sisse logida.'], 409);
     if ($email === '') $email = 'u' . bin2hex(random_bytes(8)) . '@user.local';
     $first = $email === mb_strtolower((string)($CFG['owner_email'] ?? 'erkolondon@gmail.com')); // omaniku konto: admin + vana edenemine
     $algo = defined('PASSWORD_ARGON2ID') ? PASSWORD_ARGON2ID : PASSWORD_DEFAULT;
@@ -213,7 +213,7 @@ case 'login': {
     rl('login:' . ip() . ':' . $email, 10, 900);
     $u = str_contains($email, '@') ? q('SELECT id, pass FROM users WHERE email = ?', [$email])->fetch(PDO::FETCH_ASSOC)
         : q('SELECT id, pass FROM users WHERE id = ?', [nameId(trim((string)($b['email'] ?? '')))])->fetch(PDO::FETCH_ASSOC);
-    if (!$u || !password_verify((string)($b['password'] ?? ''), $u['pass'])) out(['error' => 'creds', 'msg' => 'Vale kasutajanimi või parool.'], 401);
+    if (!$u || !password_verify((string)($b['password'] ?? ''), $u['pass'])) out(['error' => 'creds', 'msg' => 'Kasutajanimi või parool ei klapi. Proovi uuesti.'], 401);
     signIn((int)$u['id']);
     out(['ok' => true, 'user' => pub(userRow((int)$u['id']))]);
 }
@@ -222,7 +222,7 @@ case 'email': { // taastamise e-posti lisamine või muutmine (valikuline)
     if (!$isPost) out(['error' => 'POST'], 405);
     $id = need(); rl("email:$id", 8, 3600);
     $email = mb_strtolower(trim((string)(body()['email'] ?? '')));
-    if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 190 || str_ends_with($email, '@user.local')) out(['error' => 'bad', 'msg' => 'E-posti aadress ei ole korrektne.'], 400);
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 190 || str_ends_with($email, '@user.local')) out(['error' => 'bad', 'msg' => 'See e-posti aadress ei tundu õige. Palun vaata see üle.'], 400);
     if (q('SELECT 1 FROM users WHERE email = ? AND id <> ?', [$email, $id])->fetchColumn()) out(['error' => 'exists', 'msg' => 'See e-post on juba teise kontoga seotud.'], 409);
     q('UPDATE users SET email = ? WHERE id = ?', [$email, $id]);
     out(['ok' => true, 'user' => pub(userRow($id))]);
@@ -258,7 +258,7 @@ case 'delete': {
     if (!$isPost) out(['error' => 'POST'], 405);
     $id = need();
     $pass = (string)q('SELECT pass FROM users WHERE id = ?', [$id])->fetchColumn();
-    if (!password_verify((string)(body()['password'] ?? ''), $pass)) out(['error' => 'creds', 'msg' => 'Vale parool.'], 401);
+    if (!password_verify((string)(body()['password'] ?? ''), $pass)) out(['error' => 'creds', 'msg' => 'See parool ei klapi. Proovi uuesti.'], 401);
     foreach (['state', 'memory', 'convo', 'tokens', 'push', 'errs'] as $t) q("DELETE FROM $t WHERE user_id = ?", [$id]);
     q('DELETE FROM users WHERE id = ?', [$id]);
     $_SESSION = []; session_destroy();
@@ -354,7 +354,7 @@ case 'report': {
     $id = $uid; // 0 = külaline (ilma mäluta, IP-põhine limiit; lubatud ainult kui ai_guests on sees)
     if (!$hasKey || (!$id && empty($CFG['ai_guests']))) out(['error' => 'no_key'], 503);
     if ($id && empty(userRow($id)['verified']) && (int)q('SELECT COUNT(*) FROM rl WHERE k = ? AND t > ?', ["aiu:$id", time() - 86400])->fetchColumn() >= 30)
-        out(['error' => 'rate', 'msg' => 'Kinnitamata e-postiga saab päevas 30 AI-sõnumit. Kinnita e-post: Seaded → Konto → Saada kinnituslink.'], 429);
+        out(['error' => 'rate', 'msg' => 'Tänane vestluste arv on täis. Homme saad jälle edasi rääkida.'], 429);
     if ($id && empty(userRow($id)['verified'])) q('INSERT INTO rl(k, t) VALUES(?, ?)', ["aiu:$id", time()]);
     if ($id) { rl("ai:$id", 30, 60); rl("aid:$id", 600, 86400); } else { rl('aig:' . ip(), 15, 60); rl('aigd:' . ip(), 150, 86400); }
     rl('aiip:' . ip(), 900, 86400); // sama IP mitme kontoga ei saa piirangust mööda
@@ -514,7 +514,7 @@ case 'admin_cfg': {
         $b = body(); $new = $CFG;
         if (isset($b['key'])) {
             $k = trim((string)$b['key']);
-            if ($k !== '' && !preg_match('/^sk-ant-[A-Za-z0-9_\-]{20,300}$/', $k)) out(['error' => 'bad', 'msg' => 'See ei näe välja nagu Anthropicu võti (peab algama sk-ant-).'], 400);
+            if ($k !== '' && !preg_match('/^sk-ant-[A-Za-z0-9_\-]{20,300}$/', $k)) out(['error' => 'bad', 'msg' => 'See ei näe välja nagu Anthropicu võti. Võti algab tähtedega sk-ant-.'], 400);
             $new['anthropic_key'] = $k;
         }
         if (isset($b['ai_guests'])) $new['ai_guests'] = (bool)$b['ai_guests'];

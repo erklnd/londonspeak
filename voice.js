@@ -34,7 +34,7 @@ function voiceCall(name,deliver){
         if(t&&!$('#ctx')?.value.trim())deliver(t);
       };
       r.onerror=e=>{if(id===epoch&&native===r&&e.error!=='no-speech'&&e.error!=='aborted')stop(e.error==='not-allowed'?'Mikrofon on välja lülitatud.':'Tekstivestlus')};
-      r.onend=()=>{if(native!==r)return;native=null;if(id===epoch){if(++attempts>8)return stop('Mikrofon pausil');retry=setTimeout(nativeListen,350)}};
+      r.onend=()=>{if(native!==r)return;native=null;if(id===epoch){if(++attempts>8)return stop('Mikrofon on pausil.');retry=setTimeout(nativeListen,350)}};
       r.start();paint();
     }catch{stop('Tekstivestlus')}
   }
@@ -66,7 +66,7 @@ function voiceCall(name,deliver){
       const j=await res.json();if(id!==epoch||request!==ctrl)return;
       decoding=false;paint();
       if(j.text?.trim()&&!$('#ctx')?.value.trim())deliver(j.text.trim());
-    }catch{if(id===epoch&&request===ctrl)stop('Häälühendus katkes. Uuesti alustamiseks puuduta mikrofoni.')}
+    }catch{if(id===epoch&&request===ctrl)stop('Ühendus katkes. Jätkamiseks puuduta mikrofoni.')}
     finally{clearTimeout(timeout)}
   }
   function sample(input,rate){
@@ -102,7 +102,7 @@ function voiceCall(name,deliver){
       source=ctx.createMediaStreamSource(stream);node=ctx.createScriptProcessor(2048,1,1);
       node.onaudioprocess=e=>{if(id===epoch)sample(e.inputBuffer.getChannelData(0),ctx.sampleRate)};
       source.connect(node);node.connect(ctx.destination);paint();
-    }catch(e){if(id===epoch)stop(e.name==='NotAllowedError'?'Luba mikrofon brauseri seadetes.':'Tekstivestlus · Häälega rääkimiseks ava leht Safaris või Chrome’is.')}
+    }catch(e){if(id===epoch)stop(e.name==='NotAllowedError'?'Luba mikrofon brauseri seadetes.':'Tekstivestlus. Häälega rääkimiseks ava leht Safaris või Chrome’is.')}
   }
   async function speak(text,estonian){
     const id=++play;waiting=false;talking=true;clear();paint();
@@ -159,17 +159,17 @@ listen=function(onI){
     const handle={abort(){end([])}},stopper=()=>end([]);rec=handle;recEnd=stopper;
     let m;
     try{m=await micOpen9()}
-    catch(e){micDead=true;toast(e&&e.name==='NotAllowedError'?'Mikrofon on keelatud – luba see brauseri seadetes. Jätkame ilma rääkimata.':'Mikrofoni ei saa kasutada – jätkame ilma rääkimata.');return end([])}
+    catch(e){micDead=true;toast(e&&e.name==='NotAllowedError'?'Mikrofon on keelatud. Luba see brauseri seadetes. Seni jätkame ilma rääkimata.':'Mikrofoni ei saa praegu kasutada. Jätkame ilma rääkimata.');return end([])}
     if(done)return;
     const rate=m.ctx.sampleRate;
     async function send(data){
-      onI&&onI('Tuvastan…');ctrl=new AbortController();const t=setTimeout(()=>ctrl.abort(),18000);
+      onI&&onI('Panen kirja…');ctrl=new AbortController();const t=setTimeout(()=>ctrl.abort(),18000);
       try{
         const r=await fetch('api.php?a=stt&lang=en',{method:'POST',headers:{'Content-Type':'audio/wav','X-CSRF':CSRF},body:data,signal:ctrl.signal});
         const j=r.ok?await r.json():null,tx=j&&j.text?j.text.trim():'';
-        if(!r.ok&&!done)toast('Kõnetuvastus ei vastanud. Proovi uuesti.');
+        if(!r.ok&&!done)toast('Kuulamine ei õnnestunud. Proovi palun uuesti.');
         end(tx?[tx]:[]);
-      }catch(e){if(!done){toast('Kõnetuvastus ei vastanud. Proovi uuesti.');end([])}}
+      }catch(e){if(!done){toast('Kuulamine ei õnnestunud. Proovi palun uuesti.');end([])}}
       finally{clearTimeout(t)}
     }
     m.node.onaudioprocess=e=>{
