@@ -97,10 +97,14 @@ def install(app, allowed):
                 args = [str(bin_dir/'whisper-cli'),'-m',str(bin_dir/('english' if lang=='en' else 'model')),'-f',str(path),
                         '-l',lang,'-t',str(min(os.cpu_count() or 1,4)),'-ac',str(ctx),'-nf','-np','-bs','1','-bo','1']
                 if lang=='et': args.extend(['--prompt','Eestikeelne vestlus.'])
-                result = subprocess.run(args,capture_output=True,timeout=30,check=True)
-                lines = re.sub(rb'(?m)^\[\d+:.*? --> .*?\]\s*', b'', result.stdout).splitlines()
-                text = b' '.join(x.strip() for i,x in enumerate(lines) if i==0 or x.strip()!=lines[i-1].strip()).strip()
-                if text.startswith((b'[',b'(')): text=b''
+                def run(a):
+                    result = subprocess.run(a,capture_output=True,timeout=30,check=True)
+                    lines = re.sub(rb'(?m)^\[\d+:.*? --> .*?\]\s*', b'', result.stdout).splitlines()
+                    t = b' '.join(x.strip() for i,x in enumerate(lines) if i==0 or x.strip()!=lines[i-1].strip()).strip()
+                    return b'' if t.startswith((b'[',b'(')) else t
+                text = run(args)
+                if not text:   # kärbitud kontekst võib anda tühja tulemuse: proovi täiskontekstiga
+                    i = args.index('-ac'); text = run(args[:i]+args[i+2:])
                 return Response(bytes(box.encrypt(packet[:24]+text)),mimetype='application/octet-stream')
         except subprocess.SubprocessError:
             abort(503)
@@ -131,7 +135,7 @@ done
 step=diag
 curl -fsSL --retry 2 https://raw.githubusercontent.com/ggml-org/whisper.cpp/v1.7.6/samples/jfk.wav -o "$TMP/jfk.wav"
 { echo "cpu: $(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2) nproc=$(nproc) mem=$(free -m | awk '/Mem/{print $2"MB free "$7"MB"}')"
-  for m in english model; do l=en; test $m = model && l=et; s=$(date +%s%N); out=$(timeout 60 stt30/whisper-cli -m stt30/$m -f "$TMP/jfk.wav" -l $l -t "$(nproc)" -ac 500 -nf -np -bs 1 -bo 1 2>&1 | tail -2 | tr '\n' ' '); echo "direct $m: $(( ($(date +%s%N)-s)/1000000 )) ms rc=${PIPESTATUS[0]} :: ${out:0:160}"; done; } >> "$TMP/status" 2>&1 || true
+  for m in english model; do for ac in 500 0; do l=en; test $m = model && l=et; A="-ac $ac"; test $ac = 0 && A=""; s=$(date +%s%N); out=$(timeout 60 stt30/whisper-cli -m stt30/$m -f "$TMP/jfk.wav" -l $l -t "$(nproc)" $A -nf -np -bs 1 -bo 1 2>&1 | tail -3 | tr '\n' ' '); echo "direct $m ac=$ac: $(( ($(date +%s%N)-s)/1000000 )) ms :: ${out:0:200}"; done; done; } >> "$TMP/status" 2>&1 || true
 step=benchmark
 venv/bin/python - "$TMP/jfk.wav" >> "$TMP/status" 2>&1 <<'PY'
 import sys,time,struct,urllib.request
