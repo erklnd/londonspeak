@@ -127,3 +127,8 @@
 - Hääl: üks hääl kõikjal (S.set.enV = S.set.frV; tunnid, testid, õpetaja, stuudio). Seadme häält ei segata enam vahele: serveri heli vea korral 2 kordust, alles siis seadme hääl ühe lause jaoks (EN_MISS ei ole enam püsiv). Õpetaja ei loe enam eestikeelset tõlget teise häälega ette (ainult kui kasutaja rääkis eesti keeles). Õpetaja vastus: esimene lause kohe, ülejäänud üks sujuv tükk. Häälte vaates EN_READY korral ainult Inglise ja Eesti.
 - Kõigi 6 lisahääle tunniklipid tehakse VPS-is ette: kokoro/gen_voices.py, cron londonspeak-hääled-kõik (3,33 * * * *), ~5–6 h.
 - e2e 352, course OK. Live v42, varukoopia …-20261220-v41.
+
+## v43 (2026-12-20)
+- av.js: õpetaja = hääl + nimi + portree (Mia, Bella, Emma, Sarah, Kate, Ava, Isabella). Häälte vaates näod, vestluse päises nägu, mis rääkimise ajal elab kaasa; stuudios „Vaheta õpetajat“. Aktiveerub alles siis, kui img/av/heart.webp on serveris olemas (AV9).
+- Portreed tehti AI Horde’is (7 tk), aga allalaadimine r2.cloudflarestorage.com-ist blokeeriti (konteineri võrk; majutuses blokeeris auto-mode). Pildid on vaja üles laadida: img/av/<nimi>.webp (480 px) ja <nimi>-s.webp (96 px).
+- Live v43, varukoopia …-20261220-v42.
