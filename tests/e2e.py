@@ -162,7 +162,7 @@ with sync_playwright() as p:
         time.sleep(2);pg.click('[data-t=me]');pg.click('#lo');pg.wait_for_selector('#af');chk(pg.evaluate("fetch('api.php?a=state').then(r=>r.status)")==401,'välja logitud')
         pg.fill('#ae','test@example.test');pg.fill('#ap',TPW);pg.click('#asub');pg.wait_for_selector('.top');chk(pg.evaluate("S.goal===130 && Object.keys(S.cards).length>=3 && S.myw.length>=1"),'edenemine pärast sisselogimist')
         r=pg.evaluate("fetch('api.php?a=state',{method:'POST',body:'{}'}).then(r=>r.status)");chk(r==403,'CSRF kaitse')
-        chk(pg.evaluate("USER.verified")==False,'uus konto on kinnitamata');pg.click('[data-t=me]');pg.wait_for_selector('#vf8');pg.click('#vf8');pg.wait_for_function("document.querySelector('#vm8').textContent.includes('Link saadetud')");chk(True,'kinnituslingi saatmine')
+        chk(pg.evaluate("USER.verified")==True and pg.locator('#vf8').count()==0,'e-posti kinnitust ei nõuta')
         chk(pg.evaluate("(()=>{const c=fsrs({},3),d=c.due,r=c.reps;fsrs(c,3);return c.due===d&&c.reps===r})()") and pg.evaluate("(()=>{const c=fsrs({},3);fsrs(c,1);return c.lapses===1})()"),'sama päeva õige vastus ei nihuta kordamist, viga loeb')
         # v28: kirjaviga, variandid, kahe seadme liitmine, CSP
         chk(pg.evaluate("score('My favourite colour is grey.',['my favorite color is gray'],true).sc")==1,'Briti/Ameerika kirjapilt on võrdne')
@@ -176,6 +176,14 @@ with sync_playwright() as p:
         chk(pg.inner_text('.sheet h3')=='Peaaegu – kirjaviga' and pg.locator('.sheet .w.bad').count()==1,'kirjaviga: Peaaegu, vale sõna märgitud');pg.screenshot(path=f'{SH}/{name}-typo.png')
         chk(pg.evaluate("document.querySelector('#slow9').classList.contains('on')&&list9[0]==='Nice to meet you.'"),'Korda aeglaselt ilmub pärast inglise juttu');pg.click('#slow9');time.sleep(.3);chk(pg.evaluate("list9.length")==1,'aeglane kordus ei muuda korratavat juttu')
         pg.reload();pg.wait_for_selector('.top');pg.evaluate("openSes('Vale',[{t:'type',id:'a1-01:1'}])");pg.wait_for_selector('#ta');pg.fill('#ta','Good morning');pg.click('#ck');pg.wait_for_selector('.sheet.bad');chk(True,'vale vastus jääb valeks')
+        # lihtne registreerimine: ainult kasutajanimi ja parool; sisselogimine kasutajanimega; e-posti saab hiljem lisada
+        c5=b.new_context(viewport=vp,is_mobile=mob,has_touch=mob,bypass_csp=True);p5=c5.new_page();p5.add_init_script(STUB);p5.goto(pg.url.split('?')[0]);p5.wait_for_selector('[data-am=register]');p5.click('[data-am=register]')
+        chk(p5.inner_text('label[for=an]')=='Kasutajanimi' and p5.evaluate("!document.querySelector('#ae').required"),'registreerimine: kasutajanimi, e-post valikuline');p5.screenshot(path=f'{SH}/{name}-reg.png')
+        p5.fill('#an','Mari Õun');p5.fill('#ap','salajane1');p5.click('#asub');p5.wait_for_selector('.ob h1');chk(p5.evaluate("USER.name==='Mari Õun'&&USER.email===''&&!USER.guest"),'konto loodud ilma e-postita, kohe sees')
+        p5.evaluate("S.onb=true;S.goal=130;save()");p5.wait_for_function("S.srv===S.updatedAt",timeout=8000);p5.reload();p5.wait_for_selector('.top');p5.click('[data-t=me]');p5.wait_for_selector('#em8')
+        p5.fill('#em8','mari@example.test');p5.click('#es8');p5.wait_for_function("USER.email==='mari@example.test'");chk(p5.locator('#em8').count()==0,'taastamise e-post lisatud Seadetes')
+        p5.click('#lo');p5.wait_for_selector('#af');chk(p5.inner_text('label[for=ae]')=='Kasutajanimi või e-post','sisselogimine kasutajanimega');p5.fill('#ae','mari õun');p5.fill('#ap','salajane1');p5.click('#asub');p5.wait_for_selector('.top');chk(p5.evaluate("S.goal===130&&USER.name==='Mari Õun'"),'kasutajanimega sisse, edenemine alles')
+        r=p5.evaluate("apiPost('register',{name:'MARI ÕUN',email:'',password:'teineparool'}).then(r=>r.status)");chk(r==409,'sama kasutajanimi teist korda ei lähe');c5.close()
         # demo algab iga külastusega algusest; sama vahelehe värskendus jätkab
         c3=b.new_context(viewport=vp,is_mobile=mob,has_touch=mob,bypass_csp=True);p3=c3.new_page();p3.add_init_script(STUB);p3.goto(pg.url.split('?')[0]);p3.wait_for_selector('#guest');p3.click('#guest');p3.wait_for_function("typeof USER==='object'&&USER&&USER.guest")
         p3.evaluate("S.onb=true;S.goal=55;S.cards['a1-01:0']={reps:2,last:Date.now(),s:3,d:5,due:Date.now()+9e9};save()");p3.reload();p3.wait_for_function("typeof USER==='object'&&USER&&USER.guest");chk(p3.evaluate("!S.onb&&S.goal===80&&Object.keys(S.cards).length===0"),'demo: värskendus algab algusest')

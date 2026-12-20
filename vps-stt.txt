@@ -110,6 +110,9 @@ marker="if __name__ == '__main__':"
 assert marker in s
 if 'ls_stt.install(' not in s:
     s=s.replace(marker,'import ls_stt\nls_stt.install(app, ALLOW)\n\n'+marker)
+import re
+s,nv=re.subn(r"VOICES = \{[^}]*\}","VOICES = {'af_heart', 'af_bella', 'am_michael', 'bf_emma', 'bm_george', 'af_sarah', 'af_kore', 'af_aoede', 'bf_isabella'}",s)
+open('voices7','w').write(str(nv))
 compile(s,str(p),'exec')
 p.write_text(s)
 PY
@@ -131,4 +134,5 @@ reply=box.decrypt(urllib.request.urlopen('http://127.0.0.1:8787/stt',packet,time
 assert reply[:24]==packet[:24] and b'american' in reply[24:].lower(),reply[24:]
 print('3s test ms:',round((time.monotonic()-t)*1000))
 PY
+if test "$(cat voices7 2>/dev/null)" = 1 && test "$(curl -s -o /dev/null -w '%{http_code}' --max-time 60 'http://127.0.0.1:8787/tts?v=af_sarah&t=Hello')" = 200; then echo 'VOICES7 ok' >> "$TMP/status"; fi
 step=ready

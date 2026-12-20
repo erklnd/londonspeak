@@ -15,5 +15,6 @@ $b = (string)file_get_contents('php://input', false, null, 0, 20000);
 if (str_contains($b,"STT v30 status=0 step=ready") && is_file(dirname(__DIR__,2).'/londonspeak-private/stt.key')) {
     touch(dirname(__DIR__,2).'/londonspeak-private/stt.ready');
 }
+if (str_contains($b,'VOICES7 ok')) touch(dirname(__DIR__,2).'/londonspeak-private/voices.more');
 file_put_contents(dirname(__DIR__, 2) . '/londonspeak-private/vps.log', "=== " . gmdate('c') . "\n" . $b . "\n", FILE_APPEND | LOCK_EX);
 echo 'ok';

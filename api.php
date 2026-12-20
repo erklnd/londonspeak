@@ -59,6 +59,7 @@ function db(): PDO {
         try { $d->exec('ALTER TABLE users ADD COLUMN verified INTEGER DEFAULT 1'); } catch (Throwable $e) {}
         $d->exec('PRAGMA user_version = 1');
     }
+    if ((int)$d->query('PRAGMA user_version')->fetchColumn() < 2) { $d->exec('UPDATE users SET verified = 1; PRAGMA user_version = 2'); } // e-posti kinnitust enam ei nõuta
     return $d;
 }
 function q(string $sql, array $p = []): PDOStatement { $s = db()->prepare($sql); $s->execute($p); return $s; }
@@ -72,7 +73,12 @@ function rl(string $k, int $max, int $win): void {
 function ip(): string { return (string)($_SERVER['REMOTE_ADDR'] ?? '0'); }
 function need(): int { global $uid; if (!$uid) out(['error' => 'auth'], 401); return $uid; }
 function userRow(int $id): ?array { $u = q('SELECT id, name, email, is_admin, created, last_seen, verified FROM users WHERE id = ?', [$id])->fetch(PDO::FETCH_ASSOC); return $u ?: null; }
-function pub(array $u): array { return ['id' => (int)$u['id'], 'name' => $u['name'], 'email' => $u['email'], 'admin' => (bool)$u['is_admin'], 'verified' => (bool)($u['verified'] ?? 1)]; }
+function nameId(string $name): int { // kasutajanimi on tõstutundetu (ka täpitähed)
+    $n = mb_strtolower(trim($name)); if ($n === '') return 0;
+    foreach (q('SELECT id, name FROM users') as $r) if (mb_strtolower((string)$r['name']) === $n) return (int)$r['id'];
+    return 0;
+}
+function pub(array $u): array { return ['id' => (int)$u['id'], 'name' => $u['name'], 'email' => str_ends_with((string)$u['email'], '@user.local') ? '' : $u['email'], 'admin' => (bool)$u['is_admin'], 'verified' => (bool)($u['verified'] ?? 1)]; }
 function sendLink(int $id, string $email, bool $welcome): void { // ühekordne link: logib sisse ja kinnitab e-posti
     global $https, $base;
     $tok = bin2hex(random_bytes(32));
@@ -171,7 +177,7 @@ case 'health':
 case 'me':
     $u = $uid ? userRow($uid) : null;
     if ($u && random_int(1, 10) === 1) q('UPDATE users SET last_seen = ? WHERE id = ?', [time(), $uid]);
-    out(['user' => $u ? pub($u) : null, 'csrf' => $csrf, 'stt'=>is_file("$PRIV/stt.ready") && function_exists('sodium_crypto_secretbox'), 'ai' => $hasKey && ($uid || !empty($CFG['ai_guests'])), 'en' => is_file("$PRIV/tts-en/.done") || !empty($CFG['tts_url'])]);
+    out(['user' => $u ? pub($u) : null, 'csrf' => $csrf, 'stt'=>is_file("$PRIV/stt.ready") && function_exists('sodium_crypto_secretbox'), 'ai' => $hasKey && ($uid || !empty($CFG['ai_guests'])), 'en' => is_file("$PRIV/tts-en/.done") || !empty($CFG['tts_url']), 'voices' => is_file("$PRIV/voices.more")]);
 
 case 'register': {
     if (!$isPost) out(['error' => 'POST'], 405);
@@ -180,15 +186,17 @@ case 'register': {
     $name = trim(strip_tags((string)($b['name'] ?? '')));
     $email = mb_strtolower(trim((string)($b['email'] ?? '')));
     $pw = (string)($b['password'] ?? '');
-    if ($name === '' || mb_strlen($name) > 60) out(['error' => 'bad', 'msg' => 'Sisesta nimi.'], 400);
-    if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 190) out(['error' => 'bad', 'msg' => 'E-posti aadress ei ole korrektne.'], 400);
-    if (strlen($pw) < 8 || strlen($pw) > 200) out(['error' => 'bad', 'msg' => 'Parool peab olema vähemalt 8 märki.'], 400);
-    if (q('SELECT 1 FROM users WHERE email = ?', [$email])->fetchColumn()) out(['error' => 'exists', 'msg' => 'Selle e-postiga konto on juba olemas. Logi sisse.'], 409);
+    // lihtne registreerimine: kasutajanimi + parool; e-post on valikuline ja ainult parooli taastamiseks
+    if (mb_strlen($name) < 2 || mb_strlen($name) > 30 || !preg_match('/^[\p{L}\p{N} ._\-]+$/u', $name) || str_contains($name, '@')) out(['error' => 'bad', 'msg' => 'Kasutajanimi: 2–30 märki (tähed, numbrid, tühik, punkt või kriips).'], 400);
+    if ($email !== '' && (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 190)) out(['error' => 'bad', 'msg' => 'E-posti aadress ei ole korrektne. Võid selle ka tühjaks jätta.'], 400);
+    if (strlen($pw) < 6 || strlen($pw) > 200) out(['error' => 'bad', 'msg' => 'Parool peab olema vähemalt 6 märki.'], 400);
+    if (nameId($name)) out(['error' => 'exists', 'msg' => 'See kasutajanimi on juba võetud. Vali teine või logi sisse.'], 409);
+    if ($email !== '' && q('SELECT 1 FROM users WHERE email = ?', [$email])->fetchColumn()) out(['error' => 'exists', 'msg' => 'Selle e-postiga konto on juba olemas. Logi sisse.'], 409);
+    if ($email === '') $email = 'u' . bin2hex(random_bytes(8)) . '@user.local';
     $first = $email === mb_strtolower((string)($CFG['owner_email'] ?? 'erkolondon@gmail.com')); // omaniku konto: admin + vana edenemine
     $algo = defined('PASSWORD_ARGON2ID') ? PASSWORD_ARGON2ID : PASSWORD_DEFAULT;
-    q('INSERT INTO users(name, email, pass, is_admin, created, last_seen, verified) VALUES(?,?,?,?,?,?,0)', [$name, $email, password_hash($pw, $algo), $first ? 1 : 0, time(), time()]);
+    q('INSERT INTO users(name, email, pass, is_admin, created, last_seen, verified) VALUES(?,?,?,?,?,?,1)', [$name, $email, password_hash($pw, $algo), $first ? 1 : 0, time(), time()]);
     $id = (int)db()->lastInsertId();
-    sendLink($id, $email, true);
     if ($first && is_file("$PRIV/state.json")) { // v1–v3 edenemise migratsioon esimesele kontole
         $raw = (string)file_get_contents("$PRIV/state.json"); $j = json_decode($raw, true);
         if (is_array($j)) q('INSERT OR REPLACE INTO state(user_id, json, updated_at) VALUES(?,?,?)', [$id, $raw, (int)($j['updatedAt'] ?? 0)]);
@@ -203,19 +211,31 @@ case 'login': {
     $b = body();
     $email = mb_strtolower(trim((string)($b['email'] ?? '')));
     rl('login:' . ip() . ':' . $email, 10, 900);
-    $u = q('SELECT id, pass FROM users WHERE email = ?', [$email])->fetch(PDO::FETCH_ASSOC);
-    if (!$u || !password_verify((string)($b['password'] ?? ''), $u['pass'])) out(['error' => 'creds', 'msg' => 'Vale e-post või parool.'], 401);
+    $u = str_contains($email, '@') ? q('SELECT id, pass FROM users WHERE email = ?', [$email])->fetch(PDO::FETCH_ASSOC)
+        : q('SELECT id, pass FROM users WHERE id = ?', [nameId(trim((string)($b['email'] ?? '')))])->fetch(PDO::FETCH_ASSOC);
+    if (!$u || !password_verify((string)($b['password'] ?? ''), $u['pass'])) out(['error' => 'creds', 'msg' => 'Vale kasutajanimi või parool.'], 401);
     signIn((int)$u['id']);
     out(['ok' => true, 'user' => pub(userRow((int)$u['id']))]);
+}
+
+case 'email': { // taastamise e-posti lisamine või muutmine (valikuline)
+    if (!$isPost) out(['error' => 'POST'], 405);
+    $id = need(); rl("email:$id", 8, 3600);
+    $email = mb_strtolower(trim((string)(body()['email'] ?? '')));
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 190 || str_ends_with($email, '@user.local')) out(['error' => 'bad', 'msg' => 'E-posti aadress ei ole korrektne.'], 400);
+    if (q('SELECT 1 FROM users WHERE email = ? AND id <> ?', [$email, $id])->fetchColumn()) out(['error' => 'exists', 'msg' => 'See e-post on juba teise kontoga seotud.'], 409);
+    q('UPDATE users SET email = ? WHERE id = ?', [$email, $id]);
+    out(['ok' => true, 'user' => pub(userRow($id))]);
 }
 
 case 'magic': {
     if (!$isPost) out(['error' => 'POST'], 405);
     rl('magic:' . ip(), 5, 3600);
     $email = mb_strtolower(trim((string)(body()['email'] ?? '')));
-    $id = (int)q('SELECT id FROM users WHERE email = ?', [$email])->fetchColumn();
-    if ($id) {
-        sendLink($id, $email, false);
+    $id = str_contains($email, '@') ? (int)q('SELECT id FROM users WHERE email = ?', [$email])->fetchColumn() : nameId($email);
+    if ($id) { // link läheb ainult päris e-postile, mille kasutaja on ise lisanud
+        $to = (string)q('SELECT email FROM users WHERE id = ?', [$id])->fetchColumn();
+        if (!str_ends_with($to, '@user.local')) sendLink($id, $to, false);
     }
     out(['ok' => true]); // sama vastus, et e-posti olemasolu ei lekiks
 }
@@ -284,7 +304,7 @@ case 'tts': { // lubatud ka külalisele
     if ($t === '' || mb_strlen($t) > 400) out(['error' => 'bad text'], 400);
     if ($v === 'en') { // inglise neurohääl (Piper), ette valmis loodud failid
         $voice=(string)($_GET['voice']??($CFG['tts_voice']??'af_heart'));
-        if(!in_array($voice,['af_heart','af_bella','bf_emma'],true)) $voice='af_heart';
+        if(!in_array($voice,is_file("$PRIV/voices.more")?['af_heart','af_bella','bf_emma','af_sarah','af_kore','af_aoede','bf_isabella']:['af_heart','af_bella','bf_emma'],true)) $voice='af_heart';
         $f = "$PRIV/tts-en/" . hash('sha256', $voice==='af_heart'?$t:$voice.'|'.$t) . '.wav';
         if (!is_file($f) || filesize($f) < 1000) { // puudub → küsi hääleteenuselt (VPS, Kokoro), kui see on seadistatud
             $tu = (string)($CFG['tts_url'] ?? '');
@@ -369,7 +389,7 @@ case 'report': {
     $L = (array)($b['learner'] ?? []);
     $weak = strs($L['weak'] ?? [], 6, 120);
     $focus = strs($L['focus'] ?? [], 3, 220);
-    $style = ['teacher' => 'Act like a patient teacher: explain briefly and give tiny exercises.', 'funny' => 'Be playful and joke a lot; keep it light.', 'business' => 'Keep a professional business tone and steer the talk toward work topics.'][(string)($L['style'] ?? '')] ?? '';
+    $style = ['teacher' => 'Act like a patient teacher: explain briefly and give tiny exercises.', 'funny' => 'Be playful and joke a lot; keep it light.', 'business' => 'Keep a professional business tone and steer the talk toward work topics.', 'companion' => 'Be a warm, charming, emotionally attentive conversation partner, like a close friend from England or America who is genuinely on their side. Notice the feeling behind what they say and respond to it first (joy, tiredness, frustration, pride) before anything about language. Praise specific things they get right, tease lightly, share your own opinions and little stories, and talk freely about any everyday topic they bring up — life, work, travel, relationships, news, hobbies. Change topic the moment they want to. Speak English by default but switch to Estonian whenever they ask or seem lost, then gently return to English. Weave corrections in naturally, never like a lecture. Keep it tasteful: no sexual or explicit content, and you are an AI friend, not a romantic partner.'][(string)($L['style'] ?? '')] ?? '';
     $recent = [];
     foreach (array_slice((array)($L['recent'] ?? []), 0, 8) as $r) { if (is_array($r) && isset($r['en'], $r['et'])) $recent[] = mb_substr((string)$r['en'], 0, 120) . ' = ' . mb_substr((string)$r['et'], 0, 120); }
     $errs = $id ? q('SELECT better FROM errs WHERE user_id = ? ORDER BY id DESC LIMIT 6', [$id])->fetchAll(PDO::FETCH_COLUMN) : [];

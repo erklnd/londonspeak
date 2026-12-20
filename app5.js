@@ -130,7 +130,8 @@ function exIntro(s,it){const sp=canSpeak(),tip=s.tip?`<div class="tipbox" style=
   const seq=async()=>{if(await sayEt(it.et)){await sleep(200);await sayEn(it.en)}};
   $('#pe').onclick=()=>{stopAudio();sayEt(it.et)};$('#pn').onclick=()=>{stopAudio();sayEn(it.en)};$('#ps').onclick=()=>{stopAudio();sayEn(it.en,0.6)};
   let said=!sp;if(sp)$('#mic').onclick=async()=>{const r=await doMic(it.en);if(!r)return;said=true;sk('pron',r.sc);if(r.sc>=0.9){sfx.ok();addXP(1)}else sfx.tap();
-    const n=$('#nx'),l=$('#ml5');if(n){n.className='btn';n.textContent='Edasi'}if(l)l.textContent=r.sc>=0.9?'Väga hea! Liigu edasi.':'Proovi uuesti või liigu edasi.'};
+    const n=$('#nx'),l=$('#ml5');if(n){n.className='btn';n.textContent='Edasi'}if(l)l.textContent=r.sc>=0.9?'Väga hea!':r.sc>=0.7?'Hästi!':'Proovi uuesti või liigu edasi.';
+    if(r.sc>=0.7){const my=qi;if(n)n.textContent='Edasi…';setTimeout(()=>{if(my===qi&&$('#nx')&&!sesClosed()){addXP(1);next()}},1200)}};
   $('#nx').onclick=()=>{if(!said){sesNoMic=true;toast('Mikrofon on selle tunni lõpuni väljas')}addXP(1);next()};if(S.set.autoplay)seq()}
 
 /* test ja eksam: kohe tulemus (mitte „Tubli töö“ enne läbikukkumise teadet); tunni lõpus pakutakse testi */
@@ -159,7 +160,7 @@ function typed7(it,sKey,pre){const ta=$('#ta'),ck=$('#ck');if(!ta||!ck)return;ck
 const exType7=exType;exType=function(s,it){exType7(s,it);typed7(it,'type','')};
 const exDict7=exDict;exDict=function(s,it){exDict7(s,it);typed7(it,'pick',`<div class="sm" style="margin-bottom:4px">${esc(it.et)}</div>`)};
 /* mikrofon: kui kaks korda järjest midagi ei kuuldud, pakume kohe jätkamist ilma mikrofonita */
-let nf7=0;const doMic7=doMic;doMic=async function(t){const r=await doMic7(t);const h=$('#hd');if(r)nf7=0;else if(h&&/Ei kuulnud/.test(h.textContent)&&++nf7>=2&&!$('#nm7')){
+let nf7=0;const doMic7=doMic;doMic=async function(t){const l0=$('#ml5'),t0=l0&&l0.textContent;if(l0&&!rec)l0.textContent='Räägi – lõpetan ise, kui vaikseks jääd';const r=await doMic7(t);const l1=$('#ml5');if(l1&&l1===l0&&l1.textContent.startsWith('Räägi –'))l1.textContent=t0;const h=$('#hd');if(r)nf7=0;else if(h&&/Ei kuulnud/.test(h.textContent)&&++nf7>=2&&!$('#nm7')){
   h.insertAdjacentHTML('afterend','<button class="btn ghost" id="nm7" style="margin:6px 0 10px">Mikrofon ei kuule – jätka ilma mikrofonita</button>');$('#nm7').onclick=()=>{nf7=0;sesNoMic=true;toast('Jätkame selles tunnis ilma mikrofonita');step()}}return r};
 /* iPhone’i klaviatuur: hoiame sisestusvälja ja nupu klaviatuuri kohal */
 if(window.visualViewport){const vv=visualViewport,de=document.documentElement,f=()=>{const kb=Math.max(0,Math.round(innerHeight-vv.height-vv.offsetTop)),on=kb>80;de.style.setProperty('--kb',(on?kb:0)+'px');de.style.setProperty('--kt',(on?Math.max(0,Math.round(vv.offsetTop)):0)+'px');de.style.setProperty('--chat-height',vv.height+'px');de.classList.toggle('kb',on);if(on&&$('#cst')){requestAnimationFrame(()=>{const c=$('#cst');if(c)c.scrollTop=c.scrollHeight});return}
@@ -183,9 +184,16 @@ push=async function(){if(!USER||USER.guest||!S.updatedAt)return;try{const sent=S
 pull=async function(){try{const r=await fetch('api.php?a=state',{cache:'no-store'});if(!r.ok)return;const j=await r.json();
   if(!j||!j.updatedAt){if(S.updatedAt)push();return}if(j.updatedAt===S.srv){if((S.updatedAt||0)>j.updatedAt)push();return}adopt7(j,true)}catch(e){}};
 document.addEventListener('click',e=>{if(e.target.closest('[data-reload]'))location.reload()});
-/* e-posti kinnitus: kinnitamata kontol on AI-vestlus päevas piiratud; link saadetakse uuesti siit */
-const accountCard8=accountCard;accountCard=function(){const h=accountCard8();return USER&&!USER.guest&&USER.verified===false?h.replace('<div class="grid2"','<div class="card flat sm" style="margin-top:14px"><b>E-post on kinnitamata.</b> Kinnitamata kontol on AI-vestlus piiratud 30 sõnumiga päevas. <button class="btn sec" id="vf8" style="margin-top:10px">Saada kinnituslink</button><div class="xs mut" id="vm8" style="margin-top:6px"></div></div><div class="grid2"'):h};
-document.addEventListener('click',async e=>{if(!e.target.closest('#vf8'))return;const m=$('#vm8');try{await apiPost('magic',{email:USER.email});m.textContent='Link saadetud aadressile '+USER.email+'. Ava kiri ja vajuta lingile (vaata ka rämpsposti).'}catch(x){m.textContent='Ühendus puudub. Proovi uuesti.'}});
+/* konto: e-post on valikuline; kui seda pole, saab selle Seadetes lisada parooli taastamiseks */
+const accountCard8=accountCard;accountCard=function(){const h=accountCard8();return USER&&!USER.guest&&!USER.email?h.replace('<div class="grid2"','<div class="card flat sm" style="margin-top:14px"><b>Parooli taastamine</b><div class="mut" style="margin:4px 0 10px">Sul pole e-posti lisatud. Kui parool ununeb, ei saa me kontot taastada. Soovi korral lisa e-post.</div><div class="row"><input id="em8" type="email" inputmode="email" autocapitalize="none" placeholder="sinu@epost.ee" autocomplete="email"><button class="btn sec" id="es8" style="width:auto;flex:none">Lisa</button></div><div class="xs" id="vm8" style="margin-top:6px;min-height:16px"></div></div><div class="grid2"'):h};
+document.addEventListener('click',async e=>{if(!e.target.closest('#es8'))return;const m=$('#vm8'),v=($('#em8').value||'').trim();if(!v)return;try{const j=await (await apiPost('email',{email:v})).json();if(j.ok){USER=Object.assign(USER,j.user);localStorage.setItem('ls.lastuser',JSON.stringify(USER));toast('E-post lisatud');render()}else{m.style.color='var(--bad)';m.textContent=j.msg||'Ei õnnestunud.'}}catch(x){m.textContent='Ühendus puudub. Proovi uuesti.'}});
+/* sisselogimine ja registreerimine: ainult kasutajanimi ja parool; e-post valikuline */
+const authScreen9=authScreen;authScreen=function(note){authScreen9(note);const ae=$('#ae'),ap=$('#ap');if(!ae||!ap)return;const reg=authMode==='register',le=$('label[for=ae]'),lp=$('label[for=ap]'),an=$('#an');
+  if(reg){const ln=$('label[for=an]');if(ln)ln.textContent='Kasutajanimi';if(an){an.maxLength=30;an.autocomplete='username';an.setAttribute('autocapitalize','none');an.placeholder='nt jack'}
+    lp.textContent='Parool (vähemalt 6 märki)';ap.minLength=6;ae.required=false;le.textContent='E-post (valikuline)';ae.placeholder='ainult parooli taastamiseks';ap.after(le);le.after(ae);
+    $('#amsg').insertAdjacentHTML('beforebegin','<div class="xs mut" style="margin-top:8px">Konto on kohe valmis – midagi kinnitada pole vaja. Edenemine jääb meelde ja on sama kõigis sinu seadmetes.</div>')}
+  else{le.textContent='Kasutajanimi või e-post';ae.type='text';ae.inputMode='text';ae.autocomplete='username';const ml=$('#aml');if(ml)ml.textContent='Unustasin parooli – saada link e-postile'}};
+if($('#af'))authScreen(($('#amsg')||{}).textContent||'');   // kui sisselogimisvaade jõudis enne selle faili laadimist ette, joonista uuesti
 /* sama lause mitu korda päevas: õige vastus ei lükka kordamist iga korraga kaugemale (hindame kord päevas) */
 const fsrs8=fsrs;fsrs=function(c,g,now=Date.now()){if(g>1&&c.reps&&c.last&&c.due>now&&ymd(new Date(c.last))===ymd(new Date(now)))return c;return fsrs8(c,g,now)};
 
@@ -241,3 +249,13 @@ sayEn=function(t,rate){const s=String(t||'').trim();if(s&&!re9){if($('#hdc')&&Da
 /* vaate vahetumisel (vestlus avaneb, tund sulgub, teine vaheleht) vana nupp ei jää ette */
 let ctx9='';setInterval(()=>{const b=$('#slow9');if(!b)return;const c=($('.lang30')?'chat':$('#sts')?'story':$('#ovb')?'ov':$('#ses')&&!$('#ses').classList.contains('hide')?'ses':'app');
   if(c!==ctx9){if(ctx9)b.classList.remove('on');ctx9=c}b.classList.toggle('ov',c==='ov');const d=$('.lang30');if(d&&b.parentNode!==d)d.appendChild(b);else if(!d&&b.parentNode!==document.body)document.body.appendChild(b)},400);
+/* rääkimisharjutus: õige vastuse järel liigub tund ise edasi (vale vastuse juures jääb õige vastus ette, kuni vajutad Edasi) */
+const result9=result;result=function(ok,it,grade,extra){const s=Q[qi],my=qi;result9(ok,it,grade,extra);if(ok&&s&&s.t==='speak'&&canSpeak()){const c=$('#cont');if(c)c.textContent='Edasi…';setTimeout(()=>{const b=$('#cont');if(my===qi&&b&&!sesClosed())b.click()},1500)}};
+/* valitud tunnihääl (mitte Heart): järgmiste lausete heli tehakse serveris ette valmis, et kuulamisel ei tekiks ooteaega */
+const step9=step;step=function(){step9();const v=typeof lessonVoice==='function'?lessonVoice():'';if(!EN_READY||!v||v==='af_heart')return;
+  for(let k=qi;k<Math.min(Q.length,qi+3);k++){const it=Q[k]&&ITEM[Q[k].id];if(!it||it.pf9===v)continue;it.pf9=v;const t=it.en.trim();fetch('api.php?a=tts&v=en&t='+encodeURIComponent(t.includes(' ')?t:t.toLowerCase())+'&voice='+v).catch(()=>{})}};
+/* jagamine: link sõbrale (telefonis süsteemi jagamisleht, mujal kopeerib lingi) */
+const accountCard10=accountCard;accountCard=function(){return accountCard10()+'<div class="card"><h3>Jaga LondonSpeaki</h3><div class="sm mut" style="margin:6px 0 14px">Saada link sõbrale. Ta saab kohe ilma kontota proovida.</div><button class="btn sec" id="shr9" type="button">Jaga linki</button></div>'};
+document.addEventListener('click',async e=>{if(!e.target.closest('#shr9'))return;const url=location.origin+location.pathname,d={title:'LondonSpeak',text:'Õpi inglise keelt rääkides – proovi LondonSpeaki.',url};
+  try{if(navigator.share){await navigator.share(d);return}await navigator.clipboard.writeText(url);toast('Link kopeeritud')}catch(x){if(x&&x.name==='AbortError')return;prompt9(url)}});
+function prompt9(url){toast('Link: '+url,6000)}

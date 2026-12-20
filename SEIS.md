@@ -92,3 +92,10 @@
 
 ## v35 (2026-12-20)
 - Tasemetest: vale vastuse või „Ei tea" järel näidatakse õiget vastust (roheline valik + kaart tõlke ja Kuula/Aeglaselt nuppudega) ja edasi saab alles nupuga „Edasi"; õige vastuse järel 0,9 s roheline ja siis järgmine. Tunni testis ja eksamil näitab õiget vastust juba tagasisideleht. e2e 330. Live v35, varukoopia …-20261220-v34.
+
+## v36–v38 (2026-12-20)
+- v36: kõnetuvastus lõpetab ise 1,3 s pärast viimast sõna; „Uus lause" ja rääkimisharjutus liiguvad õige vastuse järel ise edasi (vale vastuse juures jääb õige vastus ette).
+- v37: tunnihääl valitav (Seaded → Hääled → Inglise): Heart, Bella, Emma, näidis ▶; kehtib tundidele, testidele ja vaikimisi ka vestlusele; järgmiste lausete heli tehakse ette. Veel 4 naishäält (Sarah, Kore, Aoede, Isabella) lülituvad sisse pärast vps-stt.txt käivitamist (skript laiendab VPS-i häälte loendit ja teatab „VOICES7 ok" → voices.more → me.voices).
+- v38: registreerimine = kasutajanimi + parool (e-post valikuline, ainult taastamiseks; saab lisada Seadetes; api `email`). Sisselogimine kasutajanime või e-postiga. E-posti kinnitust enam pole (user_version 2). Iseloom „Vestluskaaslane" (soe, emotsioonidele reageeriv, kõik argiteemad; mitte romantiline ega seksuaalne). „Jaga linki" Seadetes.
+- e2e 340, course.py OK. Testid: `https_proxy=http://127.0.0.1:9 python3 tests/e2e.py`. Live v38, varukoopia …-20261220-v36, ls.sqlite.bak-20261220.
+- TEGEMATA: realistlikud näod/videoavatarid; käed-vabad autorežiim sõltub VPS-i kõnetuvastusest (vps-stt.txt jooksutamata).

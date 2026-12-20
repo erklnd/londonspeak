@@ -99,7 +99,7 @@ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null;
 let micDead=false;const canSpeak=()=>(!!SR||srvMic())&&!S.set.noMic&&!sesNoMic&&!micDead;
 function listen(onI){return new Promise(res=>{if(!SR)return res(null);stopAudio();const r0=rec=new SR();r0.lang=S.set.enLang;r0.interimResults=true;r0.maxAlternatives=4;r0.continuous=false;
   let fin=[],last='',wd=0,cap=0,dn=false;const end=()=>{if(dn)return;dn=true;clearTimeout(wd);clearTimeout(cap);if(rec===r0)rec=null;if(recEnd===end)recEnd=null;res(fin.length?fin:(last?[last]:[]))};recEnd=end;
-  r0.onresult=e=>{const r=e.results[e.results.length-1];last=r[0].transcript;onI&&onI(last);if(r.isFinal)fin=Array.from(r).map(a=>a.transcript);clearTimeout(wd);wd=setTimeout(()=>{try{r0.stop()}catch(e){}},2500)};
+  r0.onresult=e=>{const r=e.results[e.results.length-1];last=r[0].transcript;onI&&onI(last);if(r.isFinal)fin=Array.from(r).map(a=>a.transcript);clearTimeout(wd);wd=setTimeout(()=>{try{r0.stop()}catch(e){}},1300)};
   r0.onerror=e=>{const m={'not-allowed':'Mikrofon on keelatud – luba see brauseri seadetes või jätka ilma rääkimata','service-not-allowed':'Kõnetuvastus pole selles brauseris lubatud – jätkame ilma rääkimata','audio-capture':'Mikrofoni ei leitud – jätkame ilma rääkimata'}[e.error];if(m){micDead=true;toast(m)}else if(e.error==='network')toast('Kõnetuvastus vajab internetti')};
   r0.onend=end;cap=setTimeout(()=>{try{r0.abort()}catch(e){}end()},12000);try{r0.start()}catch(e){end()}})}
 let recEnd=null;function stopListen(){try{rec&&rec.abort()}catch(e){}const f=recEnd;recEnd=null;f&&f()}

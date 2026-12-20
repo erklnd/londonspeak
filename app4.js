@@ -196,7 +196,7 @@ let _vo='';
 function bestVoice(){const pick=_vo||S.set.enV;if(pick){const v=voices.find(v=>v.name===pick);if(v)return v}
   const want=S.set.enLang.toLowerCase(),pool=voices.filter(v=>v.lang.toLowerCase().replace('_','-')===want),all=pool.length?pool:voices;
   for(const re of [/samantha|ava|zoe|serena|aria|jenny|sonia|libby|female/i,/premium/i,/enhanced/i,/natural/i,/neural/i,/siri/i,/google/i,/samantha|daniel|ava|zoe|serena|evan|aria|jenny|sonia|ryan|libby/i]){const v=all.find(v=>re.test(v.name));if(v)return v}return all[0]}
-const startFriend0=startFriend;window.startFriend=function(sc){_vo=EN_READY?(teacherVoices[S.set.frV]?S.set.frV:'af_heart'):(S.set.frV||'__dev__');return startFriend0(sc)};
+const startFriend0=startFriend;window.startFriend=function(sc){_vo=EN_READY?(teacherVoices[S.set.frV]?S.set.frV:lessonVoice()||'af_heart'):(S.set.frV||'__dev__');return startFriend0(sc)};
 /* inglise neurohääl serverist (ette loodud laused); muu tekst ja vead → seadme hääl */
 const EN_MISS=new Set();
 function sayEnDev(t,rate){return new Promise(res=>{if(!('speechSynthesis' in window))return res(false);const tok=playTok;try{speechSynthesis.cancel()}catch(e){}
@@ -204,8 +204,10 @@ function sayEnDev(t,rate){return new Promise(res=>{if(!('speechSynthesis' in win
   let done=false;const fin=()=>{if(!done){done=true;res(tok===playTok)}};u.onend=fin;u.onerror=fin;speechSynthesis.speak(u);setTimeout(fin,4000+t.length*150)})}
 let EN_READY=false,STT_READY=false;
 const teacherVoices={'af_heart':'Heart','af_bella':'Bella','bf_emma':'Emma'};
+const voiceMore={'af_sarah':'Sarah','af_kore':'Kore','af_aoede':'Aoede','bf_isabella':'Isabella'},voiceSub={af_heart:'Ameerika inglise · soe ja rahulik · soovitatav',af_bella:'Ameerika inglise · elav ja selge',bf_emma:'Briti inglise · selge ja rahulik',af_sarah:'Ameerika inglise · pehme',af_kore:'Ameerika inglise · noorem, kiire',af_aoede:'Ameerika inglise · mahe',bf_isabella:'Briti inglise · ametlikum'};
+const lessonVoice=()=>teacherVoices[S.set.enV]?S.set.enV:'';
 const teacherName=v=>teacherVoices[v]||v||(EN_READY?'Heart':'Seadme hääl');
-function sayEn(t0,rate){const t1=String(t0||'').trim(),t=t1.includes(' ')?t1:t1.toLowerCase();const voice=teacherVoices[_vo]?_vo:'',key=voice+'|'+t;if((!voice&&(_vo||S.set.enV))||!EN_READY||!t||EN_MISS.has(key))return sayEnDev(t1,rate);
+function sayEn(t0,rate){const t1=String(t0||'').trim(),t=t1.includes(' ')?t1:t1.toLowerCase();const voice=teacherVoices[_vo]?_vo:(!_vo?lessonVoice():''),key=voice+'|'+t;if((!voice&&(_vo||S.set.enV))||!EN_READY||!t||EN_MISS.has(key))return sayEnDev(t1,rate);
   return new Promise(res=>{const tok=playTok;let done=false,fb=false;const fin=ok=>{if(!done){done=true;res(ok)}};
     const fall=()=>{if(fb||done)return;fb=true;EN_MISS.add(key);if(tok!==playTok)return fin(false);sayEnDev(t1,rate).then(fin)};
     try{speechSynthesis.cancel()}catch(e){}const r=Math.max(0.6,Math.min(1.3,(rate||S.set.rate)/0.95));
@@ -215,7 +217,7 @@ function sayEt(t){return new Promise(res=>{const tok=playTok;AU.onended=AU.onerr
 const closeOv0=closeOv;window.closeOv=function(){_vo='';closeOv0()};
 const vFlag=l=>({'en-us':'🇺🇸 Ameerika','en-gb':'🇬🇧 Briti','en-au':'🇦🇺 Austraalia','en-ie':'🇮🇪 Iiri','en-in':'🇮🇳 India','en-za':'🇿🇦 Lõuna-Aafrika','en-ca':'🇨🇦 Kanada','en-nz':'🇳🇿 Uus-Meremaa'})[l.toLowerCase().replace('_','-')]||l;
 const vQual=n=>/premium/i.test(n)?'Premium':/enhanced|natural|neural/i.test(n)?'Kvaliteetne':'';
-const STYLES=[['','Sõbralik'],['teacher','Õpetaja · selgitab ja annab harjutusi'],['funny','Humoorikas ja kerge'],['business','Asjalik ärikeel']];
+const STYLES=[['','Sõbralik'],['teacher','Õpetaja · selgitab ja annab harjutusi'],['funny','Humoorikas ja kerge'],['business','Asjalik ärikeel'],['companion','Vestluskaaslane · soe, elab kaasa, räägib kõigest']];
 function voicesCard(){const ev=(ETV.find(x=>x[0]===S.set.etV)||ETV[0])[1],dv=EN_READY?'LondonSpeaki hääl':'Seadme parim hääl',sel=(id,o,cur)=>`<select id="${id}">${o.map(([v,l])=>`<option value="${v}" ${String(v)===String(cur)?'selected':''}>${l}</option>`).join('')}</select>`,
    r=(b,t)=>`<div class="plan" style="padding:8px 0;min-height:0"><div class="grow sm mut">${t}</div><b>${esc(b)}</b></div>`;
   return `<div class="card"><h3>Hääled</h3>${r(ev,'Eesti hääl')}${r(S.set.enV||dv,'Inglise hääl tundides')}${r(teacherName(S.set.frV),'Vestlus AI-ga')}
@@ -230,9 +232,9 @@ function showVoices(){loadVoices();const en=[...voices].sort((a,b)=>(vQual(b.nam
   const row=(id,name,sub,on)=>`<div class="lrow" style="cursor:default;${on?'border-color:var(--acc);background:var(--accd)':''}"><button class="play" aria-label="Kuula häält ${esc(name)}" data-vp="${esc(id)}" style="margin:0;padding:9px 12px">▶</button><div class="grow"><b>${esc(name)}</b><div class="sm mut">${sub}</div></div><button class="go" data-vs="${esc(id)}">${on?'✓ Valitud':'Vali'}</button></div>`;
   let body='';
   if(vTab==='et')body=ETV.map(([id,n,g])=>row(id,n,g,S.set.etV===id)).join('');
-  else{const cur=vTab==='en'?S.set.enV:S.set.frV;body=(vTab==='fr'&&EN_READY?Object.entries(teacherVoices).map(([id,label])=>row(id,label,id==='bf_emma'?'Briti inglise · naishääl':'Ameerika inglise · naishääl',(cur||'af_heart')===id)).join(''):row('',vTab==='en'&&EN_READY?'LondonSpeaki hääl':'Seadme parim hääl',vTab==='en'&&EN_READY?'🇺🇸 Ameerika · kõlab igas seadmes ühtemoodi · soovitatav':'Äpp valib sinu seadmest parima hääle',!cur))+(vTab==='en'?'<div class="cap" style="margin:14px 0 8px">Sinu seadme hääled</div>':'')+
-    (vTab==='fr'&&EN_READY?'':en.length?en.map(v=>row(v.name,v.name,vFlag(v.lang)+(vQual(v.name)?' · '+vQual(v.name):''),cur===v.name)).join(''):'<div class="card flat mut">Selles seadmes ei leitud inglise hääli.</div>')+
-    (vTab==='fr'&&EN_READY?'<div class="tipbox">Kuula näidist ja vali ingliskeelne hääl. Eestikeelseks selgituseks vali naishääl jaotises „Eesti“.</div>':`<div class="tipbox">${isIOS?'<b>Parem hääl iPhone’is:</b> Seaded → Hõlbustus → Kõnesisu → Hääled → English → laadi alla Premium-hääl (nt Ava või Zoe). Siis ilmub see siia.':'<b>Parem hääl:</b> Androidis Seaded → Kõnesüntees → Google → laadi alla inglise hääled. Arvutis on parimad Edge’i „Natural“ ja Chrome’i „Google“ hääled.'}</div>`)}
+  else{const cur=vTab==='en'?S.set.enV:S.set.frV;body=(EN_READY?Object.entries(teacherVoices).map(([id,label])=>row(id,label,voiceSub[id]||'naishääl',(teacherVoices[cur]?cur:vTab==='fr'&&lessonVoice()||'af_heart')===id)).join(''):row('',vTab==='en'&&EN_READY?'LondonSpeaki hääl':'Seadme parim hääl',vTab==='en'&&EN_READY?'🇺🇸 Ameerika · kõlab igas seadmes ühtemoodi · soovitatav':'Äpp valib sinu seadmest parima hääle',!cur))+(vTab==='en'&&!EN_READY?'<div class="cap" style="margin:14px 0 8px">Sinu seadme hääled</div>':'')+
+    (EN_READY?'':en.length?en.map(v=>row(v.name,v.name,vFlag(v.lang)+(vQual(v.name)?' · '+vQual(v.name):''),cur===v.name)).join(''):'<div class="card flat mut">Selles seadmes ei leitud inglise hääli.</div>')+
+    (EN_READY?`<div class="tipbox">${vTab==='en'?'Vajuta ▶, et kuulata näidist, ja vali hääl, mis sulle kõige paremini sobib. See hääl loeb tunde, sõnu ja teste. Häält saad siin igal ajal vahetada.':'Kuula näidist ja vali õpetaja hääl vestluses. Kui sa siin eraldi ei vali, kasutab õpetaja sama häält mis tunnid.'}</div>`:`<div class="tipbox">${isIOS?'<b>Parem hääl iPhone’is:</b> Seaded → Hõlbustus → Kõnesisu → Hääled → English → laadi alla Premium-hääl (nt Ava või Zoe). Siis ilmub see siia.':'<b>Parem hääl:</b> Androidis Seaded → Kõnesüntees → Google → laadi alla inglise hääled. Arvutis on parimad Edge’i „Natural“ ja Chrome’i „Google“ hääled.'}</div>`)}
   overlay('🎙️ Hääled',`<div class="seg" style="margin-top:0">${[['et','Eesti'],['en','Inglise'],['fr',AIN()]].map(([k,l])=>`<button data-vt="${k}" class="${vTab===k?'on':''}">${l}</button>`).join('')}</div>${body}`);
   $('#sx').onclick=()=>{stopAudio();closeOv();render()};$$('[data-vt]').forEach(b=>b.onclick=()=>{vTab=b.dataset.vt;showVoices()});
   $$('[data-vp]').forEach(b=>b.onclick=()=>{stopAudio();const id=b.dataset.vp;if(vTab==='et'){const o=S.set.etV;S.set.etV=id;sayEt('Tere! Mina olen sinu eesti keele hääl.');S.set.etV=o}
@@ -249,7 +251,7 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if
 (async()=>{applyTheme();let me=null;
   try{me=await (await fetch('api.php?a=me',{cache:'no-store'})).json()}catch(e){try{const c=JSON.parse(localStorage.getItem('ls.lastuser')||'null');if(c)me={user:c,csrf:'',ai:false};else if(localStorage.getItem('ls.guest'))me={user:null,csrf:'',ai:false}}catch(e2){}}
   if(!me){$('#tabs').classList.add('hide');$('#app').innerHTML='<div class="card" style="margin-top:40px">Ühendus puudub. Kontrolli võrku ja proovi uuesti.<br><button class="btn" style="margin-top:16px" data-reload>Proovi uuesti</button></div>';return}
-  CSRF=me.csrf||'';AI_ON=!!me.ai;EN_READY=!!me.en;STT_READY=!!me.stt;const guest=!me.user&&localStorage.getItem('ls.guest')==='1';
+  CSRF=me.csrf||'';AI_ON=!!me.ai;EN_READY=!!me.en;if(me.voices)Object.assign(teacherVoices,voiceMore);STT_READY=!!me.stt;const guest=!me.user&&localStorage.getItem('ls.guest')==='1';
   if(!me.user&&!guest){localStorage.removeItem('ls.lastuser');if(sessionStorage.getItem('ls.am')==='register'){authMode='register';sessionStorage.removeItem('ls.am')}
     return authScreen(new URLSearchParams(location.search).get('link')==='expired'?'Sisselogimislink on aegunud. Proovi uuesti.':'')}
   USER=me.user||{id:0,name:'sõber',email:'',guest:true};if(me.user){localStorage.setItem('ls.lastuser',JSON.stringify(USER));localStorage.removeItem('ls.guest')}
