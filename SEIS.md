@@ -141,3 +141,10 @@
 ## v45 (2026-12-20)
 - Õpetajate näod: av.js joonistab 7 SVG-portreed ise (FACE9 + HAIR9 + faceSVG, ilma pildifailide ja välise teenuseta): pilgutavad, kõiguvad kergelt, suu liigub, kui õpetaja räägib (body.au-on; häälte vaates ainult kuulatava rida). Häälte vaates, vestluse päises, Räägi kaardil ja Vestlusstuudios.
 - e2e 352, course OK. Live v45, varukoopia …-20261220-v44.
+
+## v46 (2026-12-21) – "Alusta testi" parandus, iOS/Android/tahvel
+- Põhjus: vana vahemälu sisufailid (`content*.json?v=30` fikseeritud) → taseme lauseid polnud, place.js:24 ja app.js:181 jooksid kokku (Edge logis, iPhone WhatsAppi brauseris nupp "ei töötanud").
+- Sisu/sõnastik/lood/eesmärgid laaditakse nüüd app.js versiooniga (`CV9`) – iga väljalase värskendab ka sisu.
+- `plItems` varuvariant (muu taseme laused), `plShow` kaitse tühja sisu korral, onboarding `curUnit()||C.units[0]`.
+- av.js logib kõik nupuvajutused (diagnostika).
+- Testitud: e2e 352/0, course OK, tahvel 820×1180 ja 1180×820 (onboarding → test → avaleht → stuudio, 0 JS-viga), live tahvlilaiusega kuni testi 1. küsimuseni.

@@ -5,7 +5,8 @@ const PLP=[['voc','Sõnavara','Mida see lause tähendab?',5],['lis','Kuulamine',
 const PLD={A1:'Saad aru lihtsatest sõnadest ja lausetest. Alustame päris algusest ja ehitame kindla põhja.',A2:'Saad hakkama lihtsate igapäevaste olukordadega. Edasi õpime rääkima vabamalt ja pikemate lausetega.',B1:'Suhtled tuttavatel teemadel iseseisvalt. Edasi lihvime täpsust ning sõnavara tööks ja reisimiseks.',B2:'Suhtled vabalt ja saad aru ka keerulisemast jutust. Edasi tulevad nüansid, väljendid ja ametlik keel.',C1:'Kasutad keelt paindlikult ja täpselt. Keskendume idioomidele ja keerukale eneseväljendusele.'};
 const PLI={voc:'<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M9 8h6M9 12h4"/>',lis:'<path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/>',tr:'<path d="M4 7h10M9 4v3M6 7c1 4 4 6 7 7M12 7c-1 4-4 6-7 7"/><path d="m13 20 3.5-8 3.5 8M14.2 17.5h4.6"/>',pron:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>'};
 const plIc=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${PLI[k]}</svg>`;
-const plItems=L=>C.units.filter(u=>u.level===L).flatMap(u=>unitIds(u).map(id=>ITEM[id])).filter(Boolean);
+const plItems=L=>{const a=C.units.filter(u=>u.level===L).flatMap(u=>unitIds(u).map(id=>ITEM[id])).filter(x=>x&&x.en&&x.et);if(a.length>=4)return a;
+  const b=Object.values(ITEM).filter(x=>x&&x.en&&x.et&&x.unit&&x.unit.level);if(window.diag9)diag9('place-empty',L+' units='+C.units.length+' items='+b.length);return a.length?a.concat(b.filter(x=>x.unit.level<=L)).slice(0,400):b};
 const plWrap=(inner,foot)=>{scrollTo(0,0);$('#app').innerHTML=`<div class="ob view pl"><div>${inner}</div><div id="plf" style="margin-top:24px">${foot||''}</div></div>`};
 
 function plIntro(){
@@ -29,7 +30,7 @@ function plQ(k,L){
 }
 function plNext(ok,adapt){const P=OB.pl;if(adapt){P.tr.push(P.li+(ok?.5:-.5));P.li=Math.max(0,Math.min(LEVELS.length-1,P.li+(ok?1:-1)))}P.i++;P.q=null;stopAudio();onboarding()}
 function plShow(){
-  const P=OB.pl,plan=P.plan;if(P.i>=plan.length)return plDone();
+  const P=OB.pl,plan=P.plan;if(P.i>=plan.length)return plDone();if(!Object.keys(ITEM).length){OB.pl=null;return finishOB('A1')}
   const k=plan[P.i],part=PLP.find(p=>p[0]===k),kinds=[...new Set(plan)],q=P.q||(P.q=plQ(k,LEVELS[P.li])),it=q.it;
   const head=`<div class="pl-top"><button class="x" id="plx" aria-label="Katkesta test">✕</button><div class="prog"><i style="width:${P.i/plan.length*100}%"></i></div></div>
     <div class="pl-part"><span class="pl-ic sm5">${plIc(k)}</span>${part[1]}</div><h2 class="pl-how">${part[2]}</h2>`;

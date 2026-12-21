@@ -52,7 +52,8 @@ function fsrs(c,g,now=Date.now()){
 let C={units:[],dialogs:[],sounds:[]},ITEM={};
 const LEVELS=['A1','A2','B1','B2','C1'],LVN={A1:'Algaja',A2:'Põhitase',B1:'Iseseisev',B2:'Edasijõudnu',C1:'Vilunud'};const sIdx=()=>Math.max(0,C.units.findIndex(u=>u.level===S.level));
 const UICON=['👋','🕐','☀️','☕','🗺️','🛍️','🏠','🌦️','⏪','⏩','✈️','🏨','📞','📅','💬','🩺','💼','👥','✉️','⚖️','✅','🔀','⚠️','🤝','⚡','📈','🎤','🧩','🎩','🕊️'];
-let G={};async function loadContent(){const [c,g]=await Promise.all([fetch('content.json?v=30').then(r=>r.json()),fetch('glossary.json?v=30').then(r=>r.json()).catch(()=>({}))]);C=c;G=g;for(const f of ['content2','content3'])try{const c2=await fetch(f+'.json?v=30').then(r=>r.json());C.units=C.units.concat(c2.units)}catch(e){}C.units.sort((x,y)=>x.id<y.id?-1:1);
+const CV9=((document.querySelector('script[src*="app.js"]')||{}).src||'').split('v=')[1]||'1';
+let G={};async function loadContent(){const [c,g]=await Promise.all([fetch('content.json?v='+CV9).then(r=>r.json()),fetch('glossary.json?v='+CV9).then(r=>r.json()).catch(()=>({}))]);C=c;G=g;for(const f of ['content2','content3'])try{const c2=await fetch(f+'.json?v='+CV9).then(r=>r.json());C.units=C.units.concat(c2.units)}catch(e){}C.units.sort((x,y)=>x.id<y.id?-1:1);
   C.units.forEach((u,ui)=>{u.idx=ui;u.items.forEach((it,i)=>{ITEM[u.id+':'+i]={id:u.id+':'+i,et:it[0],en:it[1],unit:u,ui}})})}
 const MYU={id:'my',level:'A2',title:'Minu sõnad',tip:'',idx:0,items:[]};
 function regMy(){(S.myw||[]).forEach((w,i)=>{ITEM['my:'+i]={id:'my:'+i,et:w.et,en:w.en,unit:MYU,ui:0}})}
@@ -178,7 +179,7 @@ function finishOB(L,pts){S.level=L;S.goal=OB.goal;S.startIdx=Math.max(0,C.units.
    <div class="plan"><div class="chk on">3</div><div class="grow"><b>Rääkimine</b><div class="sm mut">Vestlus AI-ga, dialoogid ja hääldus</div></div></div></div>
    <div class="sm mut">Kui õpid iga päev, jõuad tasemele A2 umbes ${S.goal>=130?4:8} nädalaga ja tasemele B1 umbes ${S.goal>=130?3:5} kuuga.</div></div>
    <div style="margin-top:24px"><button class="btn" id="n">Alusta esimest tundi</button></div></div>`;
-  $('#n').onclick=()=>{S.onb=true;save();render();startUnit(curUnit().id,true)}}
+  $('#n').onclick=()=>{S.onb=true;save();render();const u=curUnit()||C.units[0];if(u)startUnit(u.id,true)}}
 
 /* ============ views ============ */
 let deferredPrompt=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPrompt=e;if(tab==='home'&&sesClosed())render()});

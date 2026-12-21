@@ -90,7 +90,7 @@ function bargeIn(reply,Ctor=SR){if(!Ctor||S.set.barge===false)return null;const 
 let STORIES=null;
 function storyRow(){if(!STORIES)return '';const li=LEVELS.indexOf(levelInfo().level);const s=STORIES.find(x=>!S.cards['st:'+x.id]&&LEVELS.indexOf(x.level)<=li+1);
   return s?`<button class="lrow" data-act="story:${s.id}"><div class="ico">📚</div><div class="grow"><b>Loe ja kuula: ${esc(s.title)}</b><div class="sm mut">Tase ${s.level}, lühike lugu ${s.q.length} küsimusega</div></div><span class="mut">›</span></button>`:''}
-async function showStories(){if(!STORIES){try{STORIES=await (await fetch('stories.json?v=30')).json()}catch(e){toast('Lugusid ei õnnestunud laadida. Kontrolli internetiühendust.',3500);return}}
+async function showStories(){if(!STORIES){try{STORIES=await (await fetch('stories.json?v='+CV9+'')).json()}catch(e){toast('Lugusid ei õnnestunud laadida. Kontrolli internetiühendust.',3500);return}}
   overlay('Lood',`<div class="mut sm" style="margin-bottom:12px">Loe, kuula ja kontrolli, kas said aru. Puuduta sõna, kui tahad näha selle tähendust.</div>`+STORIES.map(s=>`<button class="lrow" data-st="${s.id}"><div class="ico">${S.cards['st:'+s.id]?'✓':s.level}</div><div class="grow"><b>${esc(s.title)}</b><div class="sm mut">Tase ${s.level}, ${s.paras.join(' ').split(/\s+/).length} sõna ja ${s.q.length} küsimust</div></div><span class="mut">›</span></button>`).join(''));
   $$('[data-st]').forEach(b=>b.onclick=()=>openStory(b.dataset.st))}
 function openStory(id){const s=STORIES.find(x=>x.id===id);if(!s)return;let tok=0;
@@ -258,8 +258,8 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if
   LS=USER.guest?'londonspeak.guest':'londonspeak.u'+USER.id;if(USER.guest)demoReset();S=hydrate(JSON.parse(localStorage.getItem(LS)||'null'));applyTheme();
   bdInit();
   try{await loadContent()}catch(e){$('#app').innerHTML='<div class="card" style="margin-top:40px">Tundide laadimine ei õnnestunud. Kontrolli internetiühendust ja proovi uuesti.<br><button class="btn" style="margin-top:16px" data-reload>Proovi uuesti</button></div>';return}
-  for(const f of ['glossary2','glossary3'])try{Object.assign(G,await (await fetch(f+'.json?v=30')).json())}catch(e){}
-  fetch('stories.json?v=30').then(r=>r.json()).then(j=>{STORIES=j;if(tab==='home'&&sesClosed()&&S.onb)render()}).catch(()=>{});
+  for(const f of ['glossary2','glossary3'])try{Object.assign(G,await (await fetch(f+'.json?v='+CV9)).json())}catch(e){}
+  fetch('stories.json?v='+CV9+'').then(r=>r.json()).then(j=>{STORIES=j;if(tab==='home'&&sesClosed()&&S.onb)render()}).catch(()=>{});
   regMy();if(!USER.guest){await pull();const g=localStorage.getItem('londonspeak.guest');
     if(g&&!S.updatedAt){try{S=hydrate(JSON.parse(g));regMy();save();localStorage.removeItem('londonspeak.guest');setTimeout(()=>toast('Demos tehtud edenemine on nüüd sinu kontol.',3500),600)}catch(e){}}}
   applyTheme();render();if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});

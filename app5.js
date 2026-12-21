@@ -93,7 +93,7 @@ const knowCard5=knowCard;knowCard=function(){const all=C.units.length,ps=C.units
    <div class="ex5" style="margin-top:16px">${LEVELS.map(L=>{const e=exm()[L],ok=e&&e.s>=PASS;return `<button class="xb5${ok?' on':''}" data-x5="${ok?'cert':'exam'}:${L}"><b>${L} eksam</b><span>${e?e.s+'%'+(ok?', tunnistus olemas':''):'Tegemata'} ›</span></button>`}).join('')}</div></div>`+knowCard5()};
 document.addEventListener('click',e=>{const el=e.target.closest('[data-x5]');if(!el)return;const [a,v]=el.dataset.x5.split(':');sfx.tap();
   if(a==='exam')examIntro(v);else if(a==='cert')showCert(v);else if(a==='course')showCourse()});
-fetch('goals.json?v=30').then(r=>r.json()).then(j=>{GOALS=j}).catch(()=>{});
+fetch('goals.json?v='+CV9+'').then(r=>r.json()).then(j=>{GOALS=j}).catch(()=>{});
 
 /* vanast veast jäänud toore JSON-iga vestlusmullid: puhasta salvestatud vestlus enne avamist */
 const startFriend5=window.startFriend;window.startFriend=function(sc){try{const k=LS+'.teacher30',h=JSON.parse(localStorage.getItem(k)||'[]');if(Array.isArray(h)){const c=h.filter(m=>!/^\s*\{?\s*(&quot;|")reply/.test(String(m&&m.text||'')));if(c.length!==h.length)localStorage.setItem(k,JSON.stringify(c))}}catch(e){}return startFriend5(sc)};
