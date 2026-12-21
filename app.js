@@ -278,7 +278,7 @@ function shell(inner,ctrl,kind){const p=Q.length?Math.round(qi/Q.length*100):0;
   <div class="stage">${kind?`<div class="kind"><span class="k">${kind}</span></div>`:''}${inner}</div><div class="ctrl" id="ctrl">${ctrl||''}</div>`;$('#sx').onclick=confirmClose}
 const next=()=>{qi++;step()};
 function step(){stopAudio();stopListen();if(qi>=Q.length)return finish();const s=Q[qi];for(let k=qi+1;k<Math.min(Q.length,qi+4);k++){const it=ITEM[Q[k].id];if(it)prefetch(it.et)}
-  let t=s.t;if(t==='speak'&&!canSpeak())t=s.alt||'build';({intro:exIntro,speak:exSpeak,build:exBuild,pick:exPick,type:exType,gap:exGap,dict:exDict}[t])(s,ITEM[s.id])}
+  let t=s.t;if(t==='speak'&&!canSpeak())t=s.alt||'build';({intro:exIntro,speak:exSpeak,build:exBuild,pick:exPick,type:exType,gap:exGap,dict:exDict,cloze:window.exCloze||exGap}[t])(s,ITEM[s.id])}
 function finish(){trackTime();const xp=today().xp-ss.xp0,acc=ss.tot?Math.round(ss.ok/ss.tot*100):100,min=Math.max(1,Math.round((Date.now()-(ss.t0||Date.now()))/60000));
   if(ss.perfectable&&ss.tot>=5&&ss.mistakes===0){S.badges._perfect=1;save()}sfx.win();
   $('#ses').innerHTML=`<div class="hd"></div><div class="stage done"><div class="big">${acc>=90?'🏆':acc>=70?'🎉':'💪'}</div><h1 style="margin:14px 0 6px">${acc>=90?'Suurepärane töö!':acc>=70?'Tubli töö!':'Hea pingutus!'}</h1>

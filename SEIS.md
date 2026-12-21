@@ -163,3 +163,9 @@
 - Server: `wav_tempo()` (WSOLA, helikõrgus jääb samaks) – `api.php?a=tts&v=en&…&sp=0.6` teeb aeglustatud faili (~0,25 s) ja hoiab vahemälus (`tts-en/<hash>.spNN.wav`). `send_wav()` toetab HTTP Range'i (206) – inglise ja eesti heli.
 - Klient (app4): `blob9()` laadib kogu faili mällu enne mängimist (48 viimast vahemälus), `playUrl9()` mängib alati kiirusel 1, 3 katset, siis seadme hääl. `sayEt` sama teed. iOS-i avamisheli on nüüd kehtiv vaikne WAV (`silent9()`, varem 0 näidisega fail → dekodeerimisviga).
 - Testid: course.py ootab ilma eval'ita (`waitjs`), e2e loeb `AU.dataset.u`. e2e 352/0, course OK.
+
+## v50 (2026-12-21) – Lingvisti-stiilis lüngaharjutus
+- Uus harjutus `cloze.js` „Kirjuta puuduv sõna“: eesti lause + inglise lause ühe lüngaga, sõna kirjutatakse ise (aktiivne meenutamine). Vihje näitab tähti ükshaaval, „Kuula lauset“, tähthaaval vigade näitamine, 1 täht valesti pikemas sõnas = „Peaaegu“ (FSRS hinne 2).
+- Kordamisel (reps≥2) asendub ~45% valiku-/plokiharjutustest lüngakirjutamisega (`pickType` mähis).
+- Võrdlus Lingvistiga: neil on lauses lünga kirjutamine, sageduspõhine sõnavara, SRS, AI-ga oma teema kaardipakid, grammatika kontekstis, statistika. Meil olemas SRS (FSRS), tasemetest, statistika, kõne/hääldus, AI-vestlus, hääled. Puudu: AI oma teema pakid (kulutab AI krediiti → vajab Jacki nõusolekut).
+- Testid: tests/cloze_test.py (õige, kirjaviga, vale, vihje, osakaal), e2e 352/0, course OK, nuppude audit iPhone 0 viga.

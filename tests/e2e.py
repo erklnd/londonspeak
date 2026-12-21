@@ -31,7 +31,9 @@ def answer(pg,name,seen):
     if kind and kind not in seen: seen.add(kind);pg.screenshot(path=f'{SH}/{name}-ex-{len(seen)}.png')
     if pg.is_visible('#nm'): pg.click('#nm');return True
     if pg.is_visible('#nx') and not pg.is_visible('#ck'): pg.click('#nx');return True
-    if pg.locator('#gp').count():
+    if pg.locator('#cz').count():
+        pg.evaluate('''en=>{const z=document.querySelector('#cz');z.value=en.split(/\\s+/)[+z.dataset.i].replace(/^[^A-Za-z']+|[^A-Za-z']+$/g,'');z.dispatchEvent(new Event('input'))}''',it['en'])
+    elif pg.locator('#gp').count():
         pg.evaluate('''en=>{const ws=en.replace(/[.,!?]/g,'').split(/\\s+/);const b=[...document.querySelectorAll('.choice')].find(x=>ws.includes(x.textContent));b.click()}''',it['en'])
     elif pg.locator('.choice').count():
         pg.locator('.choice',has_text=it['et']).first.click()
