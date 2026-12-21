@@ -1,5 +1,12 @@
 """Offline-only UI regression. Playwright intercepts every API call."""
 import os, threading, functools, pathlib, http.server
+def waitjs(pg,expr,timeout=5000):
+    import time as _t
+    end=_t.time()+timeout/1000*3
+    while _t.time()<end:
+        if pg.evaluate(expr):return True
+        _t.sleep(.1)
+    raise AssertionError('timeout '+expr)
 from playwright.sync_api import sync_playwright
 root=pathlib.Path(__file__).resolve().parents[1]
 handler=functools.partial(http.server.SimpleHTTPRequestHandler,directory=str(root))
@@ -47,7 +54,7 @@ with sync_playwright() as pw:
  pg.evaluate("""()=>{window.AudioContext=class{constructor(){this.sampleRate=48000}async resume(){}async close(){}createMediaStreamSource(){return {connect(){},disconnect(){}}}createScriptProcessor(){return window.node30={connect(){},disconnect(){}}}};
  navigator.mediaDevices.getUserMedia=async()=>({getAudioTracks:()=>[{}],getTracks:()=>[{stop(){window.stopped=true}}]})}""")
  pg.evaluate("S.set.chatLang='en'")
- pg.click('#fr');pg.wait_for_function("document.querySelector('#hdc').textContent==='Kuulan'",timeout=5000)
+ pg.click('#fr');waitjs(pg,"document.querySelector('#hdc').textContent==='Kuulan'",timeout=5000)
  shot('chat')
  pg.evaluate("""()=>{const f=window.fetch;window.fetch=async (u,o)=>{if(u.includes('a=stt')){window.wav30=[u,o.body.byteLength,new DataView(o.body).getUint32(24,true)];return new Response(JSON.stringify({text:'Tere hommikust'}))}return f(u,o)};
  for(let i=0;i<46;i++)node30.onaudioprocess({inputBuffer:{getChannelData:()=>new Float32Array(2048).fill(i<15?.15:0)}})}""")
@@ -58,7 +65,7 @@ with sync_playwright() as pw:
  pg.wait_for_selector('#ses.hide',state='attached',timeout=5000)
  assert pg.evaluate("canSpeak()&&srvMic()")
  pg.evaluate("""()=>{const f=window.fetch;window.fetch=async (u,o)=>{if(String(u).includes('a=stt')){window.wav31=[u,o.body.byteLength];return new Response(JSON.stringify({text:'Nice to meet you'}))}return f(u,o)};openSes('Kõne',[{t:'speak',id:'a1-01:1'}])}""")
- pg.wait_for_selector('#mic');pg.click('#mic');pg.wait_for_function("window.node30&&typeof node30.onaudioprocess==='function'",timeout=5000)
+ pg.wait_for_selector('#mic');pg.click('#mic');waitjs(pg,"window.node30&&typeof node30.onaudioprocess==='function'",timeout=5000)
  pg.evaluate("for(let i=0;i<46;i++)node30.onaudioprocess&&node30.onaudioprocess({inputBuffer:{getChannelData:()=>new Float32Array(2048).fill(i<15?.15:0)}})")
  pg.wait_for_selector('.sheet.ok',timeout=5000)
  assert pg.evaluate("wav31[0].endsWith('lang=en')&&wav31[1]>30000")

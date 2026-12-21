@@ -327,10 +327,13 @@ case 'tts': { // lubatud ka külalisele
             if (!is_dir("$PRIV/tts-en")) mkdir("$PRIV/tts-en", 0700, true);
             file_put_contents("$f.tmp", $wav); rename("$f.tmp", $f);
         }
-        header('Content-Type: audio/wav'); header('Content-Length: ' . filesize($f));
-        header('Cache-Control: private, max-age=31536000, immutable');
-        readfile($f);
-        exit;
+        $sp = round((float)($_GET['sp'] ?? 1) * 20) / 20;
+        if ($sp >= 0.5 && $sp <= 1.4 && abs($sp - 1) > 0.01) { // aeglustus serveris – telefonis venitamine katkestab kõnet
+            $fs = substr($f, 0, -4) . '.sp' . (int)round($sp * 100) . '.wav';
+            if (!is_file($fs) || filesize($fs) < 1000) { $o = wav_tempo((string)file_get_contents($f), $sp); file_put_contents("$fs.tmp", $o); rename("$fs.tmp", $fs); }
+            $f = $fs;
+        }
+        send_wav($f);
     }
     if (!in_array($v, ET_SPEAKERS, true)) $v = 'mari';
     $speed = max(0.5, min(2.0, (float)($_GET['s'] ?? 1)));
@@ -347,10 +350,7 @@ case 'tts': { // lubatud ka külalisele
         $h = file_get_contents($f, false, null, 0, 64);
         if ($h !== false && strlen($h) > 36 && in_array(unpack('v', substr($h, 20, 2))[1], [3, 0xFFFE], true)) { file_put_contents("$f.tmp", pcm16(file_get_contents($f))); rename("$f.tmp", $f); clearstatcache(); }
     }
-    header('Content-Type: audio/wav'); header('Content-Length: ' . filesize($f));
-    header('Cache-Control: private, max-age=31536000, immutable');
-    readfile($f);
-    exit;
+    send_wav($f);
 }
 
 case 'memory': {
@@ -584,4 +584,64 @@ function pcm16(string $w): string {
     }
     $ch = $u['ch'];
     return 'RIFF' . pack('V', 36 + strlen($out)) . 'WAVEfmt ' . pack('VvvVVvv', 16, 1, $ch, $u['rate'], $u['rate'] * $ch * 2, $ch * 2, 16) . 'data' . pack('V', strlen($out)) . $out;
+}
+
+// WAV koos HTTP Range toega (iOS meediamängija küsib baidivahemikke)
+function send_wav(string $f): never {
+    $n = filesize($f); $a = 0; $b = $n - 1;
+    header('Content-Type: audio/wav'); header('Accept-Ranges: bytes');
+    header('Cache-Control: private, max-age=31536000, immutable');
+    if (preg_match('/^bytes=(\d*)-(\d*)$/', (string)($_SERVER['HTTP_RANGE'] ?? ''), $m) && ($m[1] !== '' || $m[2] !== '')) {
+        if ($m[1] === '') { $a = max(0, $n - (int)$m[2]); } else { $a = (int)$m[1]; if ($m[2] !== '') $b = min($b, (int)$m[2]); }
+        if ($a > $b || $a >= $n) { http_response_code(416); header("Content-Range: bytes */$n"); exit; }
+        http_response_code(206); header("Content-Range: bytes $a-$b/$n");
+    }
+    header('Content-Length: ' . ($b - $a + 1));
+    $h = fopen($f, 'rb'); fseek($h, $a); $left = $b - $a + 1;
+    while ($left > 0 && !feof($h)) { $c = fread($h, min(65536, $left)); echo $c; $left -= strlen($c); }
+    fclose($h); exit;
+}
+// WSOLA: kõne aeglustamine/kiirendamine helikõrgust muutmata (16-bit mono WAV)
+function wav_tempo(string $w, float $sp): string {
+    if (abs($sp - 1) < 0.01 || strlen($w) < 100 || substr($w, 0, 4) !== 'RIFF') return $w;
+    $p = 12; $fmt = null; $data = null;
+    while ($p + 8 <= strlen($w)) {
+        $id = substr($w, $p, 4); $n = unpack('V', substr($w, $p + 4, 4))[1];
+        if ($id === 'fmt ') $fmt = unpack('vtag/vch/Vrate/Vbr/vba/vbits', substr($w, $p + 8, 16));
+        elseif ($id === 'data') { $data = substr($w, $p + 8, min($n, strlen($w) - $p - 8)); break; }
+        $p += 8 + $n + ($n & 1);
+    }
+    if (!$fmt || $data === null || $fmt['tag'] !== 1 || $fmt['ch'] !== 1 || $fmt['bits'] !== 16) return $w;
+    $sr = $fmt['rate']; $x = array_values(unpack('v*', $data));
+    foreach ($x as $i => $v) if ($v >= 32768) $x[$i] = $v - 65536;
+    $L = count($x); $N = (int)round($sr * 0.024); $N -= $N % 4; $Hs = $N >> 1; $Ha = $Hs * $sp; $tol = $Hs >> 1;
+    $win = []; for ($i = 0; $i < $N; $i++) $win[$i] = 0.5 - 0.5 * cos(2 * M_PI * $i / $N);
+    $outN = (int)($L / $sp) + 2 * $N; $y = array_fill(0, $outN, 0.0);
+    $prev = 0; $k = 0; $last = 0;
+    while (true) {
+        $nom = (int)round($k * $Ha);
+        if ($nom + $N + $tol >= $L) break;
+        if ($k === 0) $pos = 0;
+        else {
+            $nat = $prev + $Hs; $best = -INF; $pos = $nom;
+            for ($d = -$tol; $d <= $tol; $d += 2) {
+                $c = $nom + $d; if ($c < 0) continue;
+                $s = 0; $e = 1;
+                for ($i = 0; $i < $N; $i += 4) { $a = $x[$c + $i]; $s += $a * ($x[$nat + $i] ?? 0); $e += $a * $a; }
+                $q = $s / sqrt($e);
+                if ($q > $best) { $best = $q; $pos = $c; }
+            }
+        }
+        $o = $k * $Hs;
+        for ($i = 0; $i < $N; $i++) $y[$o + $i] += $x[$pos + $i] * $win[$i];
+        $prev = $pos; $last = $o + $N; $k++;
+    }
+    // lõpuosa, mis aknasse ei mahtunud: lisa sujuvalt
+    $rest = $L - ($prev + $Hs);
+    if ($rest > 0) { $o = $k * $Hs; for ($i = 0; $i < $rest && $o + $i < $outN; $i++) { $g = $i < $Hs ? $i / $Hs : 1; $y[$o + $i] = $y[$o + $i] * (1 - $g) + $x[$prev + $Hs + $i] * $g + ($i < $Hs ? 0 : 0); } $last = max($last, $o + $rest); }
+    $out = [];
+    for ($i = 0; $i < $last; $i++) { $v = (int)round($y[$i]); $out[] = $v > 32767 ? 32767 : ($v < -32768 ? -32768 : $v); }
+    $pcm = '';
+    foreach (array_chunk($out, 8192) as $c) $pcm .= pack('v*', ...$c);
+    return 'RIFF' . pack('V', 36 + strlen($pcm)) . 'WAVEfmt ' . pack('VvvVVvv', 16, 1, 1, $sr, $sr * 2, 2, 16) . 'data' . pack('V', strlen($pcm)) . $pcm;
 }

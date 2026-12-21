@@ -157,3 +157,9 @@
 - Audit: kõik 205 nuppu (5 vaadet) klikitud iPhone- ja arvutivaates, paigutus Android 412, tahvel 820, arvuti 1280: 0 JS-viga, 0 külgkerimist, 0 surnud nuppu, 0 liiga väikest nuppu (`/home/claude/audit/crawl.py`).
 - e2e: php -S 4 töötajaga (üks pikk päring blokeeris testis registreerimise). e2e 352/0, course OK.
 - Avatud: Androidi FB brauseri STT tegelik põhjus – vaata client.log `stt` kirjeid pärast järgmist kasutust.
+
+## v49 (2026-12-21) – katkendlik kõne (iPhone)
+- Põhjus: harjutused mängisid inglise lauset kiirusel 0,6–0,9 brauseri `playbackRate` venitusega → iOS-is hakkiv heli; lisaks voogedastus ilma Range toeta.
+- Server: `wav_tempo()` (WSOLA, helikõrgus jääb samaks) – `api.php?a=tts&v=en&…&sp=0.6` teeb aeglustatud faili (~0,25 s) ja hoiab vahemälus (`tts-en/<hash>.spNN.wav`). `send_wav()` toetab HTTP Range'i (206) – inglise ja eesti heli.
+- Klient (app4): `blob9()` laadib kogu faili mällu enne mängimist (48 viimast vahemälus), `playUrl9()` mängib alati kiirusel 1, 3 katset, siis seadme hääl. `sayEt` sama teed. iOS-i avamisheli on nüüd kehtiv vaikne WAV (`silent9()`, varem 0 näidisega fail → dekodeerimisviga).
+- Testid: course.py ootab ilma eval'ita (`waitjs`), e2e loeb `AU.dataset.u`. e2e 352/0, course OK.

@@ -207,13 +207,18 @@ const teacherVoices={'af_heart':'Heart','af_bella':'Bella','bf_emma':'Emma'};
 const voiceMore={'af_sarah':'Sarah','af_kore':'Kore','af_aoede':'Aoede','bf_isabella':'Isabella'},voiceSub={af_heart:'Soe ja rahulik Ameerika hääl, meie soovitus',af_bella:'Elav ja selge Ameerika hääl',bf_emma:'Selge ja rahulik Briti hääl',af_sarah:'Pehme Ameerika hääl',af_kore:'Noorem ja kiirem Ameerika hääl',af_aoede:'Mahe Ameerika hääl',bf_isabella:'Ametlikum Briti hääl'};
 const lessonVoice=()=>teacherVoices[S.set.enV]?S.set.enV:(EN_READY?'af_heart':'');
 const teacherName=v=>teacherVoices[v]||v||(EN_READY?'Heart':'Seadme hääl');
-function sayEn(t0,rate){const t1=String(t0||'').trim(),t=t1.includes(' ')?t1:t1.toLowerCase();const voice=EN_READY?(teacherVoices[_vo]?_vo:lessonVoice()):'';if(!EN_READY||!t||!voice)return sayEnDev(t1,rate);const url='api.php?a=tts&v=en&t='+encodeURIComponent(t)+'&voice='+voice;
-  return new Promise(res=>{const tok=playTok;let done=false,fb=false;const fin=ok=>{if(!done){done=true;res(ok)}};
-    let tries=0;const fall=()=>{if(fb||done)return;if(tok!==playTok)return fin(false);if(++tries<3){setTimeout(()=>{if(done||tok!==playTok)return;AU.src=url+'&r='+tries;const q=AU.play();if(q&&q.catch)q.catch(e=>{if(!(e&&e.name==='AbortError'))fall()})},500*tries);return}fb=true;sayEnDev(t1,rate).then(fin)};
-    try{speechSynthesis.cancel()}catch(e){}const r=Math.max(0.6,Math.min(1.3,(rate||S.set.rate)/0.95));
-    AU.onended=()=>fin(tok===playTok);AU.onerror=fall;AU.src=url;AU.defaultPlaybackRate=r;AU.playbackRate=r;
-    const p=AU.play();if(p&&p.catch)p.catch(e=>{if(e&&e.name==='AbortError')return fin(false);fall()});setTimeout(()=>fin(false),40000)})}
-function sayEt(t){return new Promise(res=>{const tok=playTok;AU.onended=AU.onerror=()=>res(tok===playTok);AU.src=etUrl(t);AU.defaultPlaybackRate=1;AU.playbackRate=1;AU.play().catch(()=>res(false));setTimeout(()=>res(false),20000)})}
+const BL9=new Map();async function blob9(u){if(BL9.has(u))return BL9.get(u);const r=await fetch(u);if(!r.ok)throw new Error('http '+r.status);const b=await r.blob();if(b.size<200)throw new Error('short');const o=URL.createObjectURL(b);BL9.set(u,o);if(BL9.size>48){const k=BL9.keys().next().value;URL.revokeObjectURL(BL9.get(k));BL9.delete(k)}return o}
+function playUrl9(url,tok,onFail){AU.dataset.u=url;return new Promise(res=>{let done=false,tries=0;const fin=ok=>{if(!done){done=true;res(ok)}};
+  const go=async()=>{let o;try{o=await blob9(url)}catch(e){return fail()}if(done)return;if(tok!==playTok)return fin(false);
+    AU.onended=()=>fin(tok===playTok);AU.onerror=()=>{BL9.delete(url);fail()};AU.src=o;AU.defaultPlaybackRate=1;AU.playbackRate=1;
+    const p=AU.play();if(p&&p.catch)p.catch(e=>{if(e&&e.name==='AbortError')return fin(false);fail()})};
+  const fail=()=>{if(done)return;if(tok!==playTok)return fin(false);if(++tries<3)return setTimeout(go,400*tries);done=true;onFail?onFail().then(res):res(false)};
+  go();setTimeout(()=>fin(false),40000)})}
+function sayEn(t0,rate){const t1=String(t0||'').trim(),t=t1.includes(' ')?t1:t1.toLowerCase();const voice=EN_READY?(teacherVoices[_vo]?_vo:lessonVoice()):'';if(!EN_READY||!t||!voice)return sayEnDev(t1,rate);
+  try{speechSynthesis.cancel()}catch(e){}const sp=Math.round(Math.max(0.6,Math.min(1.3,(rate||S.set.rate)/0.95))*20)/20;
+  const url='api.php?a=tts&v=en&t='+encodeURIComponent(t)+'&voice='+voice+(sp!==1?'&sp='+sp:'');
+  return playUrl9(url,playTok,()=>sayEnDev(t1,rate))}
+function sayEt(t){return playUrl9(etUrl(t),playTok)}
 const closeOv0=closeOv;window.closeOv=function(){_vo='';closeOv0()};
 const vFlag=l=>({'en-us':'Ameerika hääl','en-gb':'Briti hääl','en-au':'Austraalia hääl','en-ie':'Iiri hääl','en-in':'India hääl','en-za':'Lõuna-Aafrika hääl','en-ca':'Kanada hääl','en-nz':'Uus-Meremaa hääl'})[l.toLowerCase().replace('_','-')]||l;
 const vQual=n=>/premium/i.test(n)?'parim kvaliteet':/enhanced|natural|neural/i.test(n)?'hea kvaliteet':'';

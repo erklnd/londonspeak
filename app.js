@@ -78,9 +78,10 @@ if('speechSynthesis' in window){loadVoices();speechSynthesis.onvoiceschanged=loa
 function bestVoice(){if(S.set.enV){const v=voices.find(v=>v.name===S.set.enV);if(v)return v}
   const want=S.set.enLang.toLowerCase(),pool=voices.filter(v=>v.lang.toLowerCase().replace('_','-')===want),all=pool.length?pool:voices;
   for(const re of [/premium/i,/enhanced/i,/natural/i,/neural/i,/siri/i,/google/i,/samantha|daniel|ava|zoe|serena|evan|aria|jenny|sonia|ryan|libby/i]){const v=all.find(v=>re.test(v.name));if(v)return v}return all[0]}
+function silent9(){const n=400,b=new ArrayBuffer(44+n*2),v=new DataView(b),w=(o,t)=>{for(let i=0;i<4;i++)v.setUint8(o+i,t.charCodeAt(i))};w(0,'RIFF');v.setUint32(4,36+n*2,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,8000,true);v.setUint32(28,16000,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n*2,true);return URL.createObjectURL(new Blob([b],{type:'audio/wav'}))}
 let unlocked=false,ulN=0;function unlock(){if(ulN++<3)try{if(!speechSynthesis.speaking){const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}}catch(e){}
   if(unlocked)return;unlocked=true;try{AC=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}
-  try{const a=$('#au');if(a&&!a.src){a.src='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';const p=a.play();p&&p.catch&&p.catch(()=>{})}}catch(e){}}
+  try{const a=$('#au');if(a&&!a.src){a.src=silent9();const p=a.play();p&&p.catch&&p.catch(()=>{})}}catch(e){}}
 ['touchend','click'].forEach(ev=>document.addEventListener(ev,()=>{if(ulN<3)unlock()},{passive:true}));
 function tone(seq){if(!S.set.sfx||!AC)return;try{AC.resume();let t=AC.currentTime;for(const [f,d,v=.12] of seq){const o=AC.createOscillator(),g=AC.createGain();o.type='sine';o.frequency.value=f;
   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.015);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(AC.destination);o.start(t);o.stop(t+d);t+=d*.6}}catch(e){}}
