@@ -148,3 +148,12 @@
 - `plItems` varuvariant (muu taseme laused), `plShow` kaitse tühja sisu korral, onboarding `curUnit()||C.units[0]`.
 - av.js logib kõik nupuvajutused (diagnostika).
 - Testitud: e2e 352/0, course OK, tahvel 820×1180 ja 1180×820 (onboarding → test → avaleht → stuudio, 0 JS-viga), live tahvlilaiusega kuni testi 1. küsimuseni.
+
+## v47–v48 (2026-12-21) – iPhone heli, käivituse ajastus, nuppude audit
+- iPhone/iPad (Safari, WhatsApp, FB, Chrome iOS): eesti hääl (TartuNLP) tuli 32-bit float WAV-ina → iOS ei mänginud/katkes. api.php `pcm16()` teisendab 16-bit PCM-iks; olemasolevad 1210 faili teisendatud (`londonspeak-private/conv16.php`). Kliendi URL `&f=16` (vana vahemälu mööda).
+- Käivitus ootab, kuni KÕIK skriptid on laaditud (`ready9` av.js lõpus) – aeglases võrgus (WhatsApp, esimene avamine) jäid enne nupud ilma tegevuseta.
+- Server-STT: 403 → CSRF värskendus + kordus; 2 järjestikust viga → üleminek brauseri kõnetuvastusele; vead logitakse (`stt`) client.log-i.
+- "Korda aeglaselt": selge kordusnoole ikoon (oli spinneri moodi ring); paigutus JS-klassiga `body.slw9` (iOS WebKit ei uuendanud `:has()` reeglit → nupp kattis rea "N. harjutus").
+- Audit: kõik 205 nuppu (5 vaadet) klikitud iPhone- ja arvutivaates, paigutus Android 412, tahvel 820, arvuti 1280: 0 JS-viga, 0 külgkerimist, 0 surnud nuppu, 0 liiga väikest nuppu (`/home/claude/audit/crawl.py`).
+- e2e: php -S 4 töötajaga (üks pikk päring blokeeris testis registreerimise). e2e 352/0, course OK.
+- Avatud: Androidi FB brauseri STT tegelik põhjus – vaata client.log `stt` kirjeid pärast järgmist kasutust.

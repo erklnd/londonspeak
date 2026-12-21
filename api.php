@@ -342,7 +342,10 @@ case 'tts': { // lubatud ka külalisele
             CURLOPT_POSTFIELDS => json_encode(['text' => $t, 'speaker' => $v, 'speed' => $speed], JSON_UNESCAPED_UNICODE), CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 30]);
         $wav = curl_exec($ch); $code = curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
         if ($code !== 200 || !is_string($wav) || strlen($wav) < 1000) out(['error' => 'tts failed', 'code' => $code], 502);
-        file_put_contents("$f.tmp", $wav); rename("$f.tmp", $f);
+        file_put_contents("$f.tmp", pcm16($wav)); rename("$f.tmp", $f);
+    } else {
+        $h = file_get_contents($f, false, null, 0, 64);
+        if ($h !== false && strlen($h) > 36 && in_array(unpack('v', substr($h, 20, 2))[1], [3, 0xFFFE], true)) { file_put_contents("$f.tmp", pcm16(file_get_contents($f))); rename("$f.tmp", $f); clearstatcache(); }
     }
     header('Content-Type: audio/wav'); header('Content-Length: ' . filesize($f));
     header('Cache-Control: private, max-age=31536000, immutable');
@@ -558,4 +561,27 @@ case 'admin': {
 
 default:
     out(['error' => 'unknown action'], 404);
+}
+
+// iOS Safari ei mängi 32-bit float WAV-i: teisenda 16-bit PCM-iks
+function pcm16(string $w): string {
+    if (strlen($w) < 44 || substr($w, 0, 4) !== 'RIFF' || substr($w, 8, 4) !== 'WAVE') return $w;
+    $p = 12; $fmt = null; $data = null;
+    while ($p + 8 <= strlen($w)) {
+        $id = substr($w, $p, 4); $n = unpack('V', substr($w, $p + 4, 4))[1];
+        if ($id === 'fmt ') $fmt = substr($w, $p + 8, $n);
+        elseif ($id === 'data') { $data = substr($w, $p + 8, min($n, strlen($w) - $p - 8)); break; }
+        $p += 8 + $n + ($n & 1);
+    }
+    if ($fmt === null || $data === null) return $w;
+    $u = unpack('vtag/vch/Vrate/Vbr/vba/vbits', substr($fmt, 0, 16));
+    if (!($u['tag'] === 3 || ($u['tag'] === 0xFFFE && $u['bits'] === 32)) || $u['bits'] !== 32) return $w;
+    $out = '';
+    foreach (array_chunk(unpack('g*', $data), 8192) as $c) {
+        $q = [];
+        foreach ($c as $x) { $v = (int)round(max(-1.0, min(1.0, $x)) * 32767); $q[] = $v; }
+        $out .= pack('v*', ...$q);
+    }
+    $ch = $u['ch'];
+    return 'RIFF' . pack('V', 36 + strlen($out)) . 'WAVEfmt ' . pack('VvvVVvv', 16, 1, $ch, $u['rate'], $u['rate'] * $ch * 2, $ch * 2, 16) . 'data' . pack('V', strlen($out)) . $out;
 }

@@ -16,7 +16,7 @@ function voiceWav(blocks,rate){
   return buf;
 }
 /* serveri kõnetuvastus on usaldusväärne ainult inglise keeles; eesti kõne jääb brauseri tuvastusele (Safari) */
-const srvSTT=()=>STT_READY&&(S.set.chatLang==='en'||!SR);
+const srvSTT=()=>STT_READY&&!sttOff9&&(S.set.chatLang==='en'||!SR);
 function voiceCall(name,deliver){
   let context,stream,node,source,request,epoch=0,play=0,waiting=false,talking=false,decoding=false;
   let frames=[],hot=0,quiet=0,length=0,active=false,floor=.003;
@@ -130,7 +130,8 @@ function voiceCall(name,deliver){
 }
 
 /* tunnid ja hääldus: sama serveripoolne kõnetuvastus nagu vestluses, ei sõltu brauseri kõnetuvastusest */
-const srvMic=()=>typeof STT_READY!=='undefined'&&STT_READY&&!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia);
+let sttFail9=0,sttOff9=false;const srvOnly9=()=>false;
+const srvMic=()=>!sttOff9&&typeof STT_READY!=='undefined'&&STT_READY&&!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia);
 let mic9=null,micT9=0;
 async function micOpen9(){
   clearTimeout(micT9);if(mic9)return mic9;
@@ -167,11 +168,15 @@ listen=function(onI){
     async function send(data){
       onI&&onI('Panen kirja…');ctrl=new AbortController();const t=setTimeout(()=>ctrl.abort(),18000);
       try{
-        const r=await fetch('api.php?a=stt&lang=en',{method:'POST',headers:{'Content-Type':'audio/wav','X-CSRF':CSRF},body:data,signal:ctrl.signal});
-        const j=r.ok?await r.json():null,tx=j&&j.text?j.text.trim():'';
-        if(!r.ok&&!done)toast('Kuulamine ei õnnestunud. Proovi palun uuesti.');
+        const go=()=>fetch('api.php?a=stt&lang=en',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'audio/wav','X-CSRF':CSRF},body:data,signal:ctrl.signal});
+        let r=await go();
+        if(r.status===403){try{const me=await (await fetch('api.php?a=me',{credentials:'same-origin'})).json();if(me&&me.csrf)CSRF=me.csrf}catch(e){}r=await go()}
+        const j=await r.json().catch(()=>null),tx=r.ok&&j&&j.text?j.text.trim():'';
+        if(!r.ok){window.diag9&&diag9('stt',r.status+' '+(j&&j.error)+' '+data.byteLength);sttFail9++;
+          if(!done){if(sttFail9>=2&&typeof SR!=='undefined'&&SR&&!srvOnly9()){sttOff9=true;toast('Lülitan ümber brauseri kõnetuvastusele.');end([]);return}toast('Kuulamine ei õnnestunud. Proovi palun uuesti.')}}
+        else sttFail9=0;
         end(tx?[tx]:[]);
-      }catch(e){if(!done){toast('Kuulamine ei õnnestunud. Proovi palun uuesti.');end([])}}
+      }catch(e){if(!done){window.diag9&&diag9('stt','net '+(e&&e.name));toast('Kuulamine ei õnnestunud. Proovi palun uuesti.');end([])}}
       finally{clearTimeout(t)}
     }
     m.node.onaudioprocess=e=>{

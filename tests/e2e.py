@@ -10,7 +10,7 @@ shutil.copytree(source,ROOT,ignore=shutil.ignore_patterns('.git','node_modules',
 priv=tmp.name+'/londonspeak-private'
 os.mkdir(priv)
 mock=subprocess.Popen(['php','-S','127.0.0.1:8899','-t',ROOT+'/tests/mock'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
-srv=subprocess.Popen(['php','-S','127.0.0.1:8865','-t',ROOT],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL);time.sleep(1);base='http://127.0.0.1:8865/'
+srv=subprocess.Popen(['php','-S','127.0.0.1:8865','-t',ROOT],env={**os.environ,'PHP_CLI_SERVER_WORKERS':'4'},stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL);time.sleep(1);base='http://127.0.0.1:8865/'
 atexit.register(srv.terminate);atexit.register(mock.terminate)
 STUB="""Object.defineProperty(window,'speechSynthesis',{configurable:true,value:{speak(u){setTimeout(()=>u.onend&&u.onend(),20)},cancel(){},getVoices(){return[{name:'Test Voice',lang:'en-US'}]},onvoiceschanged:null}});
 window.SpeechSynthesisUtterance=function(t){this.text=t};HTMLMediaElement.prototype.play=function(){setTimeout(()=>this.onended&&this.onended(),20);return Promise.resolve()};
@@ -55,7 +55,7 @@ with sync_playwright() as p:
         pg.click('[data-act=noguest]');chk(pg.locator('[data-act=mkacc]').count()==0 and pg.evaluate("localStorage.getItem('ls.noguest')")=='1','külalise riba saab sulgeda');pg.click('[data-t=me]');chk(pg.locator('[data-act=mkacc]').count()==1,'konto loomine jääb seadetesse');pg.click('[data-t=home]')
         pg.evaluate("localStorage.clear()");pg.reload();pg.wait_for_selector('#af')
         pg.fill('#ae','test@example.test');pg.fill('#ap','x');pg.click('#asub');pg.wait_for_function("document.querySelector('#amsg').textContent.length>3");chk('ei klapi' in pg.inner_text('#amsg'),'vale login')
-        pg.click('[data-am=register]');pg.fill('#an','Testi Kasutaja');pg.fill('#ae','test@example.test');pg.fill('#ap',TPW);pg.click('#asub')
+        pg.click('[data-am=register]');pg.wait_for_selector('#an');pg.fill('#an','Testi Kasutaja');pg.fill('#ae','test@example.test');pg.fill('#ap',TPW);pg.click('#asub')
         pg.wait_for_selector('.ob h1');chk('Tere, Testi' in pg.content(),'nimi tervituses');pg.screenshot(path=f'{SH}/{name}-onb.png')
         pg.click('#n');pg.click('#n');pg.wait_for_selector('.pl-row');chk(pg.locator('.pl-row').count()==4,'tasemetesti tutvustus: 4 osa');pg.screenshot(path=f'{SH}/{name}-place-intro.png');pg.click('#t')  # tasemetest
         for i in range(30):

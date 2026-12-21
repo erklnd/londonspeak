@@ -86,7 +86,7 @@ function tone(seq){if(!S.set.sfx||!AC)return;try{AC.resume();let t=AC.currentTim
   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.015);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(AC.destination);o.start(t);o.stop(t+d);t+=d*.6}}catch(e){}}
 const sfx={ok:()=>{tone([[880,.12],[1320,.22]]);buzz(12)},bad:()=>{tone([[220,.18,.1],[185,.26,.1]]);buzz([30,40,30])},win:()=>{tone([[523,.14],[659,.14],[784,.14],[1047,.4]]);buzz([20,30,20,30,60])},tap:()=>buzz(6)};
 function buzz(p){try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}}
-const etUrl=t=>'api.php?a=tts&v='+encodeURIComponent(S.set.etV)+'&s='+S.set.etSpeed+'&t='+encodeURIComponent(t);
+const etUrl=t=>'api.php?a=tts&f=16&v='+encodeURIComponent(S.set.etV)+'&s='+S.set.etSpeed+'&t='+encodeURIComponent(t);
 const pref=new Set();function prefetch(t){const u=etUrl(t);if(pref.has(u))return;pref.add(u);fetch(u).catch(()=>pref.delete(u))}
 let playTok=0;
 function stopAudio(){playTok++;try{AU.pause()}catch(e){}try{speechSynthesis.cancel()}catch(e){}}

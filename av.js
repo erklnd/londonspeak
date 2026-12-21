@@ -63,3 +63,5 @@ AU.addEventListener('error',()=>diag9('audio',(AU.error&&AU.error.code)+' '+AU.s
 if(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia){const gm=navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);navigator.mediaDevices.getUserMedia=c=>gm(c).then(s=>{diag9('mic-ok','');return s},e=>{diag9('mic',e&&e.name+': '+e.message);throw e})}else diag9('mic','getUserMedia puudub');
 document.addEventListener('click',e=>{const b=e.target.closest('button,[data-vp]');if(b)diag9('tap',(b.id||b.dataset.vp||b.textContent||'').trim().slice(0,30))},true);
 const toast9=toast;toast=function(m,...a){diag9('toast',m);return toast9(m,...a)};
+(()=>{const f=()=>{const b=document.getElementById('slow9');document.body.classList.toggle('slw9',!!(b&&b.parentNode===document.body&&b.classList.contains('on')))};new MutationObserver(f).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['class']});f()})();
+window.ready9=1;window.ready9cb&&window.ready9cb();

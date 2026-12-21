@@ -312,12 +312,12 @@ button.opt{width:100%}button.opt:active{transform:scale(.985)}
 /* "Korda aeglaselt": appears after English speech. Lessons give it its own row under the progress bar,
    title screens seat it in the header, the level test beside the part label, chat docks it in the language row. */
 .slow9{position:fixed;right:max(12px,var(--safer),calc(50% - 320px));top:calc(var(--safet) + 14px);z-index:70;display:none;align-items:center;gap:7px;min-height:40px;padding:0 14px 0 11px;border-radius:99px;font-size:13px;font-weight:700;white-space:nowrap;background:var(--card2);color:var(--tx);border:1px solid var(--line2);box-shadow:var(--hi),var(--fl);transition:transform .12s var(--ease),border-color .15s,color .15s}
-.slow9:before{content:"";width:16px;height:16px;flex:none;border-radius:50%;border:2px solid var(--acc);border-right-color:transparent;transform:rotate(-45deg)}
+.slow9:before{content:"";width:17px;height:17px;flex:none;background:var(--acc);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 12a9 9 0 1 0 3-6.7L3 8'/%3E%3Cpath d='M3 3v5h5'/%3E%3Cpath d='M12 8v4l2.5 2.5'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 12a9 9 0 1 0 3-6.7L3 8'/%3E%3Cpath d='M3 3v5h5'/%3E%3Cpath d='M12 8v4l2.5 2.5'/%3E%3C/svg%3E") center/contain no-repeat}.slow9.act:before{animation:pls9 1s ease-in-out infinite}@keyframes pls9{50%{opacity:.35}}
 .slow9:after{content:"";position:absolute;inset:-4px}
 .slow9.on{display:inline-flex;animation:vin .2s var(--ease)}.slow9.act{border-color:var(--acc);color:var(--acct)}.slow9:active{transform:scale(.96)}
 body:has(#tabs:not(.hide)):not(:has(#ses:not(.hide)))>.slow9,body:has(#ses>.hd>.prog)>.slow9{top:calc(var(--safet) + 62px)}
-body:has(>.slow9.on) #ses:has(>.hd>.prog)>.stage{padding-top:54px}
-body:has(>.slow9.on) #ses:not(:has(>.hd>.prog))>.hd{padding-right:156px}
+body.slw9 #ses:has(>.hd>.prog)>.stage{padding-top:54px}
+body.slw9 #ses:not(:has(>.hd>.prog))>.hd{padding-right:156px}
 body:has(.pl)>.slow9{top:calc(var(--safet) + 84px);right:max(24px,var(--safer),calc(50% - 254px))}
 body:has(.ob:not(.pl))>.slow9,body:has(.pl-ring)>.slow9,body:has(.pl-list)>.slow9,html.kb body>.slow9{display:none}
 html.kb body #ses>.stage{padding-top:14px}
@@ -382,7 +382,7 @@ h1{font-size:38px}
 /* the pill always sits in the header row here; the bar simply gets shorter */
 .slow9,body:has(#ses>.hd>.prog)>.slow9{top:42px;right:max(24px,calc(50% - 340px))}
 body:has(#tabs:not(.hide)):not(:has(#ses:not(.hide)))>.slow9{top:96px;right:40px}
-body:has(>.slow9.on) #ses>.hd{padding-right:162px!important}body:has(>.slow9.on) #ses>.stage{padding-top:14px!important}
+body.slw9 #ses>.hd{padding-right:162px!important}body.slw9 #ses>.stage{padding-top:14px!important}
 body:has(.wrap>.ob){background:var(--pan)}
 .wrap:has(>.ob){max-width:none;padding:32px 24px}
 .ob{max-width:560px;min-height:calc(100dvh - 64px - var(--safet));padding:40px 44px 32px;background:var(--bg);border:1px solid var(--line);border-radius:28px;box-shadow:0 30px 80px -30px rgba(0,0,0,.6);background-image:radial-gradient(90% 40% at 50% -10%,rgba(var(--gr),.08),transparent 70%)}

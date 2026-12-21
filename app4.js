@@ -248,8 +248,9 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if
   else if(a==='mkacc'){localStorage.removeItem('ls.guest');sessionStorage.setItem('ls.am','register');location.replace(location.pathname)}});
 
 /* ---------- käivitus ---------- */
-(async()=>{applyTheme();let me=null;
-  try{me=await (await fetch('api.php?a=me',{cache:'no-store'})).json()}catch(e){try{const c=JSON.parse(localStorage.getItem('ls.lastuser')||'null');if(c)me={user:c,csrf:'',ai:false};else if(localStorage.getItem('ls.guest'))me={user:null,csrf:'',ai:false}}catch(e2){}}
+(async()=>{applyTheme();let me=null;const meP=fetch('api.php?a=me',{cache:'no-store'});
+  await new Promise(r=>{if(window.ready9)return r();window.ready9cb=r;setTimeout(r,15000)});
+  try{me=await (await meP).json()}catch(e){try{const c=JSON.parse(localStorage.getItem('ls.lastuser')||'null');if(c)me={user:c,csrf:'',ai:false};else if(localStorage.getItem('ls.guest'))me={user:null,csrf:'',ai:false}}catch(e2){}}
   if(!me){$('#tabs').classList.add('hide');$('#app').innerHTML='<div class="card" style="margin-top:40px">Internetiühendust ei ole. Kontrolli ühendust ja proovi uuesti.<br><button class="btn" style="margin-top:16px" data-reload>Proovi uuesti</button></div>';return}
   CSRF=me.csrf||'';AI_ON=!!me.ai;EN_READY=!!me.en;if(me.voices)Object.assign(teacherVoices,voiceMore);STT_READY=!!me.stt;const guest=!me.user&&localStorage.getItem('ls.guest')==='1';
   if(!me.user&&!guest){localStorage.removeItem('ls.lastuser');if(sessionStorage.getItem('ls.am')==='register'){authMode='register';sessionStorage.removeItem('ls.am')}
