@@ -176,3 +176,4 @@
 - Vestluses suur „videokõne“ portree (.face9) nime ja olekuga „räägib / kuulab sind“; Räägi kaardil portree paremal üleval, ei kata teksti.
 - Testid: e2e 352/0, course OK, cloze OK, nuppude audit iPhone 0 viga, huulte liikumine päris heliga kontrollitud.
 - Märkus: facefusion/LivePortrait paigaldus blokeeriti automaatrežiimi poolt – ei kasutata.
+- v51 lisa: Ehita lause – vastusekast ei surutud kokku väikesel ekraanil (Messengeri brauser: sõnad valgusid tühjade lahtrite peale) → .slots/.bank flex-shrink:0; kasutatud sõnade kohad peaaegu nähtamatud; „Korda aeglaselt“ kerib lehega kaasa ja peitub kerimisel (body.scl9).
