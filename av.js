@@ -40,8 +40,8 @@ function faceSVG(v){const f=FACE9[v]||FACE9.af_heart,[back,front]=HAIR9[f.st],u=
   <path d="${front}" fill="${f.hr}"/><path d="${front}" fill="none" stroke="${f.hl}" stroke-width="2" opacity=".35"/>
   </g></svg>`}
 /* fotoportreed (img/t/<nimi>.webp); kui fotot pole, joonistatud nägu */
-const PH9={af_heart:1};
-const avImg=(v,cls)=>PH9[v]?`<span class="${cls} fcw ph9"><img src="img/t/${(TEACH9[v]||'mia').toLowerCase()}.webp?v=1" alt="${esc(TEACH9[v]||'')}" decoding="async" draggable="false"></span>`:`<span class="${cls} fcw">${faceSVG(v)}</span>`;
+const PH9={af_heart:'mia',af_bella:'bella',bf_emma:'emma',af_sarah:'sarah'};
+const avImg=(v,cls)=>PH9[v]?`<span class="${cls} fcw ph9"><canvas class="tk9" data-t="${PH9[v]}" width="384" height="384" role="img" aria-label="${esc(TEACH9[v]||'')}"></canvas></span>`:`<span class="${cls} fcw">${faceSVG(v)}</span>`;
 /* häälte vaade: iga rida on õpetaja koos näo ja nimega */
 const showVoices9=showVoices;showVoices=function(){showVoices9();if(!AV9||!EN_READY||vTab==='et')return;
   $$('[data-vs]').forEach(b=>{const id=b.dataset.vs,row=b.closest('.lrow');if(!TEACH9[id]||!row||row.querySelector('.av9'))return;

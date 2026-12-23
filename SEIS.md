@@ -169,3 +169,10 @@
 - Kordamisel (reps≥2) asendub ~45% valiku-/plokiharjutustest lüngakirjutamisega (`pickType` mähis).
 - Võrdlus Lingvistiga: neil on lauses lünga kirjutamine, sageduspõhine sõnavara, SRS, AI-ga oma teema kaardipakid, grammatika kontekstis, statistika. Meil olemas SRS (FSRS), tasemetest, statistika, kõne/hääldus, AI-vestlus, hääled. Puudu: AI oma teema pakid (kulutab AI krediiti → vajab Jacki nõusolekut).
 - Testid: tests/cloze_test.py (õige, kirjaviga, vale, vihje, osakaal), e2e 352/0, course OK, nuppude audit iPhone 0 viga.
+
+## v51 (2026-12-23) – fotoportreed + rääkiv nägu (EI OLE VEEL LIVE – Web-hosting MCP vajab uut sisselogimist)
+- Portreed FLUX.1-dev (Jacki HF-võti Maci failis Pictures/londonspeak-opetajad/hf_token.txt, gen2.py): Mia, Bella, Emma, Sarah → img/t/*.webp. Kate, Ava, Isabella ootavad kvooti (ajastatud katse 24.12).
+- talk.js: lõuendil suu avanemine kõne helitugevuse järgi (WAV-ist arvutatud kõver 60 fps, heli ise puutumata), pilgutus iga 2,6–6 s. LM9 = suu/silmade koordinaadid (384 px). Fotota hääled näitavad joonistatud nägu.
+- Vestluses suur „videokõne“ portree (.face9) nime ja olekuga „räägib / kuulab sind“; Räägi kaardil portree paremal üleval, ei kata teksti.
+- Testid: e2e 352/0, course OK, cloze OK, nuppude audit iPhone 0 viga, huulte liikumine päris heliga kontrollitud.
+- Märkus: facefusion/LivePortrait paigaldus blokeeriti automaatrežiimi poolt – ei kasutata.

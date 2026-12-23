@@ -58,10 +58,25 @@
 @keyframes jaw9{0%,50%,100%{transform:translateY(0)}25%,75%{transform:translateY(1.4px)}}
 @media(prefers-reduced-motion:reduce){.fc9 .hd9,.fc9 .lid{animation:none}}
 /* fotoportreed: hingav liikumine, rääkimise ajal õrn pulss ja valgusrõngas */
-.fcw.ph9{position:relative;background:#e9dccb}.fcw.ph9 img{width:100%;height:100%;object-fit:cover;object-position:50% 30%;display:block;transform-origin:50% 70%;animation:br9 6s ease-in-out infinite}
+.fcw.ph9{position:relative;background:#e9dccb}.fcw.ph9 img,.fcw.ph9 canvas{width:100%;height:100%;object-fit:cover;object-position:50% 30%;display:block;transform-origin:50% 70%;animation:br9 6s ease-in-out infinite}
 @keyframes br9{0%,100%{transform:scale(1.04) translateY(0)}50%{transform:scale(1.06) translateY(-1%)}}
-.au-on #ses .hd .fcw.ph9 img,.au-on .t9-hero .fcw.ph9 img,.au-on .voicehero .fcw.ph9 img,.au-on .lrow.spk9 .fcw.ph9 img{animation:tk9 .55s ease-in-out infinite alternate}
-@keyframes tk9{0%{transform:scale(1.05) translateY(0)}100%{transform:scale(1.075) translateY(-1.2%)}}
+.au-on #ses .hd .fcw.ph9 canvas,.au-on .t9-hero .fcw.ph9 canvas,.au-on .voicehero .fcw.ph9 canvas,.au-on .lrow.spk9 .fcw.ph9 canvas{animation:tk9 .55s ease-in-out infinite alternate}
+@keyframes tk9{0%{transform:scale(1.045) translateY(0)}100%{transform:scale(1.055) translateY(-.5%)}}
 .au-on #ses .hd .fcw.ph9,.au-on .t9-hero .fcw.ph9,.au-on .voicehero .fcw.ph9,.au-on .lrow.spk9 .fcw.ph9{box-shadow:0 0 0 3px var(--acc),0 0 18px 2px color-mix(in srgb,var(--acc) 55%,transparent);animation:rg9 1.1s ease-in-out infinite}
 @keyframes rg9{50%{box-shadow:0 0 0 3px var(--acc),0 0 26px 6px color-mix(in srgb,var(--acc) 35%,transparent)}}
-@media(prefers-reduced-motion:reduce){.fcw.ph9 img,.au-on .fcw.ph9{animation:none!important}}
+@media(prefers-reduced-motion:reduce){.fcw.ph9 img,.fcw.ph9 canvas,.au-on .fcw.ph9{animation:none!important}}
+/* Räägi: õpetaja portree paremal üleval (helilaine asemel), ei kata teksti */
+.voicehero.t9h>.t9-r{position:absolute;right:18px;top:18px;width:112px;height:112px;z-index:2;box-shadow:0 0 0 3px #fff,0 8px 24px rgba(60,40,10,.18)}
+.voicehero.t9h:after{display:none}
+.voicehero.t9h>:not(.t9-r):not(#fr):not(.xs):not(#chooseVoice){max-width:calc(100% - 128px)}
+@media(min-width:700px){.voicehero.t9h>.t9-r{width:150px;height:150px;right:28px;top:28px}.voicehero.t9h>:not(.t9-r):not(#fr):not(.xs):not(#chooseVoice){max-width:calc(100% - 180px)}}
+/* vestluse „videokõne“ portree */
+.face9{display:flex;flex-direction:column;align-items:center;gap:8px;padding:6px 0 10px;flex:none}
+.face9 .f9-pic{width:min(46vw,190px);aspect-ratio:1;border-radius:28px;overflow:hidden;box-shadow:0 10px 30px rgba(60,40,10,.16),0 0 0 1px var(--line);transition:box-shadow .3s}
+.face9 canvas{width:100%;height:100%;display:block}
+.face9.on .f9-pic{box-shadow:0 0 0 3px var(--acc),0 10px 34px color-mix(in srgb,var(--acc) 40%,transparent)}
+.face9 .f9-st{display:flex;gap:8px;align-items:baseline;font-size:15px}.face9 .f9-st span{color:var(--mut);font-size:13px}
+.face9.on .f9-st span{color:var(--acct)}
+@media(max-height:640px){.face9 .f9-pic{width:110px;border-radius:20px}}
+body[style*="--kb"] .face9{display:none}
+@media(prefers-reduced-motion:reduce){.face9 .f9-pic{transition:none}}

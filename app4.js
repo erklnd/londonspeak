@@ -207,9 +207,10 @@ const teacherVoices={'af_heart':'Heart','af_bella':'Bella','bf_emma':'Emma'};
 const voiceMore={'af_sarah':'Sarah','af_kore':'Kore','af_aoede':'Aoede','bf_isabella':'Isabella'},voiceSub={af_heart:'Soe ja rahulik Ameerika hääl, meie soovitus',af_bella:'Elav ja selge Ameerika hääl',bf_emma:'Selge ja rahulik Briti hääl',af_sarah:'Pehme Ameerika hääl',af_kore:'Noorem ja kiirem Ameerika hääl',af_aoede:'Mahe Ameerika hääl',bf_isabella:'Ametlikum Briti hääl'};
 const lessonVoice=()=>teacherVoices[S.set.enV]?S.set.enV:(EN_READY?'af_heart':'');
 const teacherName=v=>teacherVoices[v]||v||(EN_READY?'Heart':'Seadme hääl');
-const BL9=new Map();async function blob9(u){if(BL9.has(u))return BL9.get(u);const r=await fetch(u);if(!r.ok)throw new Error('http '+r.status);const b=await r.blob();if(b.size<200)throw new Error('short');const o=URL.createObjectURL(b);BL9.set(u,o);if(BL9.size>48){const k=BL9.keys().next().value;URL.revokeObjectURL(BL9.get(k));BL9.delete(k)}return o}
+const BL9=new Map(),BR9=new Map();async function blob9(u){if(BL9.has(u))return BL9.get(u);const r=await fetch(u);if(!r.ok)throw new Error('http '+r.status);const b=await r.blob();if(b.size<200)throw new Error('short');const o=URL.createObjectURL(b);BL9.set(u,o);BR9.set(u,b);if(BR9.size>48)BR9.delete(BR9.keys().next().value);if(BL9.size>48){const k=BL9.keys().next().value;URL.revokeObjectURL(BL9.get(k));BL9.delete(k)}return o}
 function playUrl9(url,tok,onFail){AU.dataset.u=url;return new Promise(res=>{let done=false,tries=0;const fin=ok=>{if(!done){done=true;res(ok)}};
   const go=async()=>{let o;try{o=await blob9(url)}catch(e){return fail()}if(done)return;if(tok!==playTok)return fin(false);
+    if(window.envFor9){setEnv9(null);const bb=BR9.get(url);if(bb)bb.arrayBuffer().then(ab=>envFor9(url,ab)).then(e=>{if(AU.dataset.u===url)setEnv9(e)}).catch(()=>{})}
     AU.onended=()=>fin(tok===playTok);AU.onerror=()=>{BL9.delete(url);fail()};AU.src=o;AU.defaultPlaybackRate=1;AU.playbackRate=1;
     const p=AU.play();if(p&&p.catch)p.catch(e=>{if(e&&e.name==='AbortError')return fin(false);fail()})};
   const fail=()=>{if(done)return;if(tok!==playTok)return fin(false);if(++tries<3)return setTimeout(go,400*tries);done=true;onFail?onFail().then(res):res(false)};
