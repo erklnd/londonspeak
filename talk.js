@@ -67,7 +67,7 @@ function place9(){const cst=document.getElementById('cst'),ses=document.getEleme
   const v=typeof curT9==='function'?curT9():null,n=v&&typeof PH9==='object'?PH9[v]:null;
   if(!cst||!ses||!n||!ses.querySelector('.hd .avatar.has9')){if(F9.isConnected)F9.remove();return}
   const cv=F9.querySelector('canvas');if(cv.dataset.t!==n){cv.dataset.t=n;delete cv.dataset.ok;cv.setAttribute('aria-label',TEACH9[v]||'')}
-  const nb=F9.querySelector('b'),sp=F9.querySelector('span'),talking=document.body.classList.contains('au-on'),nm=TEACH9[v]||'',st=talking?'räägib':'kuulab sind';if(nb.textContent!==nm)nb.textContent=nm;if(sp.textContent!==st)sp.textContent=st;if(F9.classList.contains('on')!==talking)F9.classList.toggle('on',talking);
+  const nb=F9.querySelector('b'),sp=F9.querySelector('span'),talking=document.body.classList.contains('au-on'),nm=TEACH9[v]||'',hd9=(document.getElementById('hdc')||{}).textContent||'',st=talking||/räägib/i.test(hd9)?'räägib':/mõtle/i.test(hd9)?'mõtleb':'kuulab sind';if(nb.textContent!==nm)nb.textContent=nm;if(sp.textContent!==st)sp.textContent=st;if(F9.classList.contains('on')!==talking)F9.classList.toggle('on',talking);
   if(cst.previousElementSibling!==F9)cst.before(F9)}
-new MutationObserver(place9).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});
+new MutationObserver(place9).observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['class']});
 })();

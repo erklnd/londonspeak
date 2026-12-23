@@ -194,3 +194,4 @@
 - Testid: e2e 352/0, course OK, cloze OK, kõigi nuppude audit iPhone/tahvel/arvuti 0 viga, ekraanipildid 360×640, 390×700, 844×390, 932×430, 820×1180, 1280×800.
 - Web-hosting MCP töötab jälle. Juurutamine: git push → exec_run `git pull` kaustas ~/repositories/londonspeak → varukoopia → cp muutunud failid → sha256.
 - Varukoopia ~/londonspeak-varukoopia-20261223-v51b.
+- v53: portree olek käib kaasas päise olekuga (enne heli algust oli „räägib“ ja „kuulab sind“ korraga). Varukoopia ~/londonspeak-varukoopia-20261223-v52.
