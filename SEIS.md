@@ -170,10 +170,18 @@
 - Võrdlus Lingvistiga: neil on lauses lünga kirjutamine, sageduspõhine sõnavara, SRS, AI-ga oma teema kaardipakid, grammatika kontekstis, statistika. Meil olemas SRS (FSRS), tasemetest, statistika, kõne/hääldus, AI-vestlus, hääled. Puudu: AI oma teema pakid (kulutab AI krediiti → vajab Jacki nõusolekut).
 - Testid: tests/cloze_test.py (õige, kirjaviga, vale, vihje, osakaal), e2e 352/0, course OK, nuppude audit iPhone 0 viga.
 
-## v51 (2026-12-23) – fotoportreed + rääkiv nägu (EI OLE VEEL LIVE – Web-hosting MCP vajab uut sisselogimist)
+## v51 (2026-12-23) – fotoportreed + rääkiv nägu – LIVE 23.12.2026
 - Portreed FLUX.1-dev (Jacki HF-võti Maci failis Pictures/londonspeak-opetajad/hf_token.txt, gen2.py): Mia, Bella, Emma, Sarah → img/t/*.webp. Kate, Ava, Isabella ootavad kvooti (ajastatud katse 24.12).
 - talk.js: lõuendil suu avanemine kõne helitugevuse järgi (WAV-ist arvutatud kõver 60 fps, heli ise puutumata), pilgutus iga 2,6–6 s. LM9 = suu/silmade koordinaadid (384 px). Fotota hääled näitavad joonistatud nägu.
 - Vestluses suur „videokõne“ portree (.face9) nime ja olekuga „räägib / kuulab sind“; Räägi kaardil portree paremal üleval, ei kata teksti.
 - Testid: e2e 352/0, course OK, cloze OK, nuppude audit iPhone 0 viga, huulte liikumine päris heliga kontrollitud.
 - Märkus: facefusion/LivePortrait paigaldus blokeeriti automaatrežiimi poolt – ei kasutata.
 - v51 lisa: Ehita lause – vastusekast ei surutud kokku väikesel ekraanil (Messengeri brauser: sõnad valgusid tühjade lahtrite peale) → .slots/.bank flex-shrink:0; kasutatud sõnade kohad peaaegu nähtamatud; „Korda aeglaselt“ kerib lehega kaasa ja peitub kerimisel (body.scl9).
+
+### v51 live (2026-12-23)
+- Live oli enne täpselt v50 (räsid kontrollitud). Varukoopia ~/londonspeak-varukoopia-20261223-v50.
+- Muudetud live'is: app.css, app4.js, av.js, coach.css, index.html, sw.js, talk.js (uus), img/t/*.webp (uus). api.php, voice.js ja app3.js olid juba repoga identsed – paika polnud vaja.
+- v51b: tahvlil (700–899 px) kattis Räägi kaardi portree nupu „Alusta vestlust“ ülaserva → portree 112 px. coach.css?v=51b, sw V ls-v51b.
+- Live-test (külalise demo) 390×700 ja 820×1180: Ehita lause (sõnad kastis, 0 ülevoolu), Räägi kaart, vestluse videokõne-portree („räägib“ → „kuulab sind“, päris heli), 0 JS-viga. Päris iPhone'is/iPadis kontrollimata.
+- Repo ikoonid icon-180/192/512.png on väiksemad failid kui live'is (live 18.12) – v51 neid ei muutnud, jäeti alles.
+- JUURUTAMINE ILMA MCP-ta: repo on avalik ja cPanel → Git Version Control kloon on ~/repositories/londonspeak. Samm: git push → cPanelis „Update from Remote“ → varukoopia → File Manageriga kopeeri muutunud failid ~/snb.ee/londonspeak alla (sw.js ja index.html viimasena) → võrdle räsisid. Terminal (shell) on majutaja poolt kinni.
