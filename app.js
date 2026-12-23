@@ -152,7 +152,7 @@ function header(home){const li=levelInfo();return `<div class="top"><div class="
 /* ============ onboarding ============ */
 let OB={step:0,goal:80,ans:[],qs:[]};
 function onboarding(){$('#tabs').classList.add('hide');const a=$('#app');const st=OB.step;
-  const shell=(inner,foot)=>{a.innerHTML=`<div class="ob view"><div>${inner}</div><div style="margin-top:24px">${foot}</div></div>`};
+  const shell=(inner,foot)=>{scrollTo(0,0);a.innerHTML=`<div class="ob view"><div>${inner}</div><div style="margin-top:24px">${foot}</div></div>`};
   if(st===0){shell(`<div class="big">🇬🇧</div><h1>Tere, ${esc(uname())}!</h1><p class="mut" style="font-size:18px;margin-top:12px">LondonSpeak on sinu isiklik inglise keele treener. Õpid nii, nagu keelt päriselt kasutatakse, ehk kuulates ja rääkides.</p>
     <div class="optl">${[['🎧','Kuulad ja räägid päris lauseid'],['🧠','Kordad lauseid just siis, kui need hakkavad ununema'],['💬','Harjutad vestlust ja hääldust']].map(([e,t])=>`<div class="opt"><span class="e">${e}</span>${t}</div>`).join('')}</div>`,
     `<button class="btn" id="n">Alustame</button>`);$('#n').onclick=()=>{unlock();OB.step=1;onboarding()};return}
@@ -173,7 +173,7 @@ function onboarding(){$('#tabs').classList.add('hide');const a=$('#app');const s
 function buildPlacement(){const qs=[];for(const L of LEVELS){const items=C.units.filter(u=>u.level===L).flatMap(u=>unitIds(u).map(id=>ITEM[id]));
   shuffle(items).slice(0,3).forEach(it=>{const dis=shuffle(items.filter(x=>x!==it)).slice(0,3).map(x=>x.et);const opts=shuffle([it.et,...dis]);qs.push({L,en:it.en,opts,ok:opts.indexOf(it.et)})})}return qs}
 function finishOB(L,pts){S.level=L;S.goal=OB.goal;S.startIdx=Math.max(0,C.units.findIndex(u=>u.level===L));S.set.newPerDay=OB.goal>=130?15:10;
-  const a=$('#app');a.innerHTML=`<div class="ob view"><div><div class="big">🎯</div><div class="cap">3. samm 3-st</div><h1 style="margin-top:8px">Alustad tasemelt ${L}</h1>
+  const a=$('#app');scrollTo(0,0);a.innerHTML=`<div class="ob view"><div><div class="big">🎯</div><div class="cap">3. samm 3-st</div><h1 style="margin-top:8px">Alustad tasemelt ${L}</h1>
    <p class="mut" style="font-size:17px">Sinu plaan on valmis. Liigume rahulikult ja ehitame kindla põhja.${pts?` Testis vastasid õigesti ${Object.values(pts).reduce((a,b)=>a+b,0)} küsimusele 12-st.`:''}</p>
    <div class="card" style="margin-top:20px"><div class="plan"><div class="chk on">1</div><div class="grow"><b>Kordamine</b><div class="sm mut">Iga päev kordad varem õpitud lauseid, et need meelde jääksid</div></div></div>
    <div class="plan"><div class="chk on">2</div><div class="grow"><b>${S.set.newPerDay} uut lauset päevas</b><div class="sm mut">Kuulad, ütled järele, paned sõnadest kokku ja kirjutad</div></div></div>

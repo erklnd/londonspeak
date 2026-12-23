@@ -185,3 +185,12 @@
 - Live-test (külalise demo) 390×700 ja 820×1180: Ehita lause (sõnad kastis, 0 ülevoolu), Räägi kaart, vestluse videokõne-portree („räägib“ → „kuulab sind“, päris heli), 0 JS-viga. Päris iPhone'is/iPadis kontrollimata.
 - Repo ikoonid icon-180/192/512.png on väiksemad failid kui live'is (live 18.12) – v51 neid ei muutnud, jäeti alles.
 - JUURUTAMINE ILMA MCP-ta: repo on avalik ja cPanel → Git Version Control kloon on ~/repositories/londonspeak. Samm: git push → cPanelis „Update from Remote“ → varukoopia → File Manageriga kopeeri muutunud failid ~/snb.ee/londonspeak alla (sw.js ja index.html viimasena) → võrdle räsisid. Terminal (shell) on majutaja poolt kinni.
+
+## v52 (2026-12-23) – väike telefon ja telefon külili (LIVE)
+- client.log läbi vaadatud: pärast v49 ühtegi päris kasutaja viga; varasemad (iPhone'i heli, tühi tasemetest, STT) on v46–v49-s parandatud.
+- Telefon külili: rääkimisharjutustes polnud lauset näha → lause vasakul, mikrofon paremal (ainult tund, mitte vestlus). Vestluses peidetakse külili suur portree.
+- Väike telefon (kõrgus ≤720): „Korda aeglaselt“ päisereal, väiksem mikrofon, tühjad tulemuseread kokku → lause ja „Kuula“ mahuvad ära.
+- Teavitus ei kata enam tunni ja vestluse sulgemisnuppu. „Vestlus AI-ga“ ühel real. Sisseelamise ekraanid avanevad ülevalt.
+- Testid: e2e 352/0, course OK, cloze OK, kõigi nuppude audit iPhone/tahvel/arvuti 0 viga, ekraanipildid 360×640, 390×700, 844×390, 932×430, 820×1180, 1280×800.
+- Web-hosting MCP töötab jälle. Juurutamine: git push → exec_run `git pull` kaustas ~/repositories/londonspeak → varukoopia → cp muutunud failid → sha256.
+- Varukoopia ~/londonspeak-varukoopia-20261223-v51b.

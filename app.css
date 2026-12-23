@@ -403,3 +403,23 @@ html[data-theme=light] .ses:before,html[data-theme=light] .ob{box-shadow:0 30px 
 .wt.used:after{background:transparent;border:1px dashed color-mix(in srgb,var(--line2) 55%,transparent);opacity:.55}
 body.slw9>.slow9{position:absolute}
 body.scl9>.slow9{opacity:0;pointer-events:none;transform:translateY(-8px)}.slow9{transition:opacity .2s,transform .2s}
+/* v52: väike telefon ja telefon külili */
+@media(max-width:899.9px){body:has(#ses:not(.hide)) #toast{top:calc(64px + var(--safet))}}
+@media(max-width:400px){.seg button{flex:1 1 auto;font-size:13.5px;padding:8px 4px;white-space:nowrap}}
+@media(max-height:720px) and (max-width:899.9px){
+body:has(#ses>.hd>.prog)>.slow9{top:calc(var(--safet) + 12px)}
+body.slw9 #ses:has(>.hd>.prog)>.hd{padding-right:156px}
+body.slw9 #ses:has(>.hd>.prog)>.hd .combo{display:none}
+body.slw9 #ses:has(>.hd>.prog)>.stage{padding-top:14px}
+.ctrl .mic{width:68px;height:68px;margin-bottom:8px}.ctrl .mic svg{width:29px;height:29px}
+.how5{margin:6px 0 12px}
+.ctrl .heard:empty{min-height:0;margin:0}.ctrl .score:empty{display:none}.ctrl .mic{margin-top:10px}
+#ses .in5{padding-top:14px;padding-bottom:14px}#ses .in5+.ls5{margin-top:10px}
+}
+@media(max-height:480px) and (min-width:560px){
+#ses:not(.hide):has(>.hd>.prog):has(>.ctrl .mic){display:grid;justify-content:center;grid-template-columns:minmax(0,424px) 232px;grid-template-rows:auto minmax(0,1fr);column-gap:24px}
+#ses:has(>.hd>.prog):has(>.ctrl .mic)>.hd{grid-column:1/-1}
+#ses:has(>.hd>.prog):has(>.ctrl .mic)>.stage{grid-column:1;grid-row:2;min-height:0}
+#ses:has(>.hd>.prog):has(>.ctrl .mic)>.ctrl{grid-column:2;grid-row:2;align-self:center}
+#ses .in5 .en{font-size:24px}
+}

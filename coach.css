@@ -81,3 +81,4 @@
 body[style*="--kb"] .face9{display:none}
 @media(prefers-reduced-motion:reduce){.face9 .f9-pic{transition:none}}
 @media(min-width:700px) and (max-width:899.9px){.voicehero.t9h>.t9-r{width:112px;height:112px;right:24px;top:18px}}
+@media(max-height:480px){.face9{display:none}}
