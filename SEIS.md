@@ -195,3 +195,6 @@
 - Web-hosting MCP töötab jälle. Juurutamine: git push → exec_run `git pull` kaustas ~/repositories/londonspeak → varukoopia → cp muutunud failid → sha256.
 - Varukoopia ~/londonspeak-varukoopia-20261223-v51b.
 - v53: portree olek käib kaasas päise olekuga (enne heli algust oli „räägib“ ja „kuulab sind“ korraga). Varukoopia ~/londonspeak-varukoopia-20261223-v52.
+
+## v54 (2026-12-25) – kõik 7 õpetajat fotoga
+- Kate, Ava, Isabella portreed (FLUX.1-dev, gen2.py, seeme 19) → img/t/; LM9 suu/silmad mõõdetud; PH9 kõik 7 häält. Testid: e2e 352/0, course OK, cloze OK, huuled+pilgutus kontrollitud.
