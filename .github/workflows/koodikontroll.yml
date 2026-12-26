@@ -1,0 +1,31 @@
+# LondonSpeaki ainus automaatne kontroll. Brauseritest (tests/e2e.py) käib käsitsi, Lighthouse on ühine hoidlas ai.
+name: Koodikontroll
+on:
+  push:
+    paths: ['**.php', '**.js', '**.json', '.github/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: koodikontroll-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  kontroll:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v5
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          extensions: pdo_sqlite
+          coverage: none
+          tools: phpstan:2.1
+      - name: PHPStan ja ESLint
+        timeout-minutes: 5
+        run: |
+          phpstan analyse -c .github/lint/phpstan.neon --no-progress --memory-limit=1G
+          npm i --prefix .github/lint --no-save --no-package-lock --no-audit --no-fund eslint@10 globals@17 >/dev/null
+          .github/lint/node_modules/.bin/eslint -c .github/lint/eslint.config.mjs .
+      - name: Sisufailid on terved
+        run: for f in *.json; do python3 -m json.tool "$f" >/dev/null || { echo "::error::$f on katki"; exit 1; }; done

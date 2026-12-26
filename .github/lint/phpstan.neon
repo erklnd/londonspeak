@@ -1,0 +1,6 @@
+# PHP koodikontroll (vead, mitte stiil). Käsitsi: phpstan analyse -c .github/lint/phpstan.neon
+parameters:
+    level: 1
+    phpVersion: 80500
+    paths:
+        - ../..

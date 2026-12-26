@@ -1,5 +1,6 @@
 # SEIS (2026-12-18, v2)
 ## Tehtud
+- Koodikontroll (26.12.2026): PHPStan ja ESLint, üks samm enne teste, seaded `.github/lint/`. Teist linterit ei lisata; uus viga peatab töö. Töövoog `koodikontroll.yml`.
 - v1 (18.12): põhiäpp. v2 (18.12 õhtu): premium-ümberkujundus – sisseelamine + tasemetest, õpirada tähtedega, 5 harjutusetüüpi + tagasiside, Areng-vaade (tase, oskused, mälu, prognoos, heatmap, saavutused), PNG ikoonid, iOS/Android install, helid/värin.
 - Parandatud: server salvestas cards={} kui [] → edenemine kadus. Nüüd toores JSON.
 - v3 (18.12 hilisõhtu): sõna puudutamisel tähendus + hääl (670-sõnaline sõnastik glossary.json), teema avaleht grammatikaga, Grammatika-raamatukogu, vigade parandamise režiim, uued harjutused (täida lünk, kuula ja kirjuta), tunni kokkuvõte lausetega. JS jagatud: app.js + app2.js (<64KB fs_write piir).
